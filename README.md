@@ -23,7 +23,9 @@ One PowerShell command to install. Keeps working when Spotify updates.
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/spotify.webp" alt="The izify panel open inside Spotify" width="100%">
+  <img src="docs/screenshots/panel-kuromi.png" alt="izify themes" width="32%">
+  <img src="docs/screenshots/panel-plugins.png" alt="izify plugins: Adblock and Download" width="32%">
+  <img src="docs/screenshots/panel-gaara.png" alt="izify style settings" width="32%">
 </p>
 
 ## Install
@@ -38,7 +40,7 @@ Open Spotify once and log in.
 
 **2. Run this in PowerShell.** Press `Win`, type `PowerShell`, press `Enter`, paste:
 
-```powershell
+```
 irm https://raw.githubusercontent.com/realkayo/izify/main/install.ps1 | iex
 ```
 
@@ -59,8 +61,8 @@ the new version. No reinstall.
 
 ## What you get
 
-Click the round green **izify** button in Spotify's top bar, next to the
-notification bell (circled in the screenshot above). The panel opens on the right.
+Click the round **izify** button in Spotify's top bar, next to the
+notification bell. The panel opens on the right.
 
 | | |
 |---|---|
@@ -74,7 +76,7 @@ Your settings are saved on your PC only.
 
 ## Uninstall
 
-```powershell
+```
 izify uninstall
 ```
 

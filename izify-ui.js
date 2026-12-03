@@ -529,7 +529,7 @@
       preview.querySelector('.preview-cover').style.background=state.colors.card;preview.querySelector('.preview-cover').style.color=state.colors.accent;preview.querySelector('.preview-cover').style.borderRadius=state.style.coverRound+'px';
       preview.querySelector('.preview-play').style.background=state.colors.button;preview.querySelector('.preview-play').style.color=onColor(state.colors.button);
       preview.querySelector('.preview-progress i').style.background=state.areas.progress||state.colors.accent;
-      const caption=preview.querySelector('#themeCaption');caption.style.color=state.colors.subtext;caption.textContent=PRESETS[state.preset]?.name||'Seu tema personalizado';
+      const caption=preview.querySelector('#themeCaption');caption.style.color=state.colors.subtext;caption.textContent=PRESETS[state.preset]?.name||'Your custom theme';
     }
     const u = shadow.querySelector('#bgUrl');
     if (u && u !== active) u.value = state.bg.image.startsWith('data:') ? '' : state.bg.image;
@@ -641,7 +641,7 @@
         throw new Error('O Spotify bloqueou eval/Function (CSP): ' + e.message);
       }
       const res = await fn(window.izify);
-      log.ok('JavaScript personalizado executado');
+      log.ok('Custom JavaScript ran');
       if (!silent) {
         let out = 'Ran without errors.';
         if (res !== undefined) {
@@ -652,7 +652,7 @@
       }
     } catch (e) {
       const msg = (e && e.stack) ? String(e.message || e) : String(e);
-      log.error('JS personalizado:', e);
+      log.error('Custom JS:', e);
       if (silent) toast('JS error on start: ' + msg.slice(0, 80));
       else showJsOut('Error: ' + msg, 'err');
     }
