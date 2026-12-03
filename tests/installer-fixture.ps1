@@ -93,7 +93,7 @@ Assert-Test (Test-Path -LiteralPath (Join-Path $installed 'Izify.Launcher.exe'))
 Assert-Test (Test-Path -LiteralPath (Join-Path $installed 'monitor-started.txt')) 'Default installation must start the monitor immediately.'
 Assert-Test ((Get-ExecutionPolicy) -eq 'Restricted') 'Installer must leave execution policy unchanged.'
 Assert-Test (($script:installerLines -join "`n").Contains(([IO.File]::ReadAllText((Join-Path $ProjectDirectory 'assets/logo.txt'), [Text.Encoding]::UTF8)).TrimEnd())) 'Installer must print the actual ASCII logo.'
-Assert-Test (($script:installerLines -join "`n") -match '\[DETECTADO\].*Spotify Desktop \(instalador do site\)') 'Installer must report the detected desktop distribution.'
+Assert-Test (($script:installerLines -join "`n") -match '\[FOUND\].*Spotify Desktop \(official installer\)') 'Installer must report the detected desktop distribution.'
 Assert-Test (Test-Path -LiteralPath (Join-Path $installed 'restart-requested.txt')) 'Successful installation must restart Spotify automatically.'
 $script:IzifyInstallerAnsi = $true
 Write-IzifyInstall 'Teste de cor'

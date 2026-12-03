@@ -11,17 +11,17 @@ function Get-IzifySpotifyExecutable {
 function Get-IzifySpotifyInstallation {
     param([string]$SpotifyPath)
     if (-not $SpotifyPath) { $SpotifyPath = Get-IzifySpotifyExecutable }
-    $kind = 'missing'; $label = 'Spotify nao encontrado'; $version = ''
+    $kind = 'missing'; $label = 'Spotify not found'; $version = ''
     if ($SpotifyPath) {
         if ($SpotifyPath -match '(?i)[\\/]WindowsApps[\\/]') {
-            $kind = 'store'; $label = 'Spotify Desktop da Microsoft Store'
+            $kind = 'store'; $label = 'Spotify from the Microsoft Store (not supported)'
         } else {
-            $kind = 'desktop'; $label = 'Spotify Desktop (instalador do site)'
+            $kind = 'desktop'; $label = 'Spotify Desktop (official installer)'
             try { $version = (Get-Item -LiteralPath $SpotifyPath).VersionInfo.ProductVersion } catch {}
         }
     } elseif ((Get-Command Get-AppxPackage -ErrorAction SilentlyContinue) -and (Get-AppxPackage -Name 'SpotifyAB.SpotifyMusic' -ErrorAction SilentlyContinue)) {
         # Detection is only for a clear rejection. No Store executable is launched.
-        $kind = 'store'; $label = 'Spotify da Microsoft Store (nao suportado)'
+        $kind = 'store'; $label = 'Spotify from the Microsoft Store (not supported)'
     }
     [pscustomobject]@{Kind=$kind; Label=$label; Path=$SpotifyPath; Version=$version}
 }
@@ -30,7 +30,7 @@ function Assert-IzifySpotifyDesktop {
     param([string]$SpotifyPath)
     $installation = Get-IzifySpotifyInstallation -SpotifyPath $SpotifyPath
     if ($installation.Kind -ne 'desktop' -or -not $installation.Path -or -not (Test-Path -LiteralPath $installation.Path -PathType Leaf) -or [IO.Path]::GetFileName($installation.Path) -ine 'Spotify.exe') {
-        throw 'Izify aceita apenas o Spotify Desktop do site. Microsoft Store nao e suportada. Baixe: https://download.scdn.co/SpotifySetup.exe'
+        throw 'Izify only works with Spotify from the official installer, not the Microsoft Store version. Uninstall the Store app, then install: https://download.scdn.co/SpotifySetup.exe'
     }
     return $installation
 }
@@ -44,7 +44,7 @@ function Restart-IzifySpotifyDesktop {
     if ($processes.Count) {
         $processes | Stop-Process -ErrorAction Stop
         $processes | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
-        if ($processes | Where-Object { try { -not $_.HasExited } catch { $false } }) { throw 'Nao foi possivel encerrar o Spotify Desktop para concluir a instalacao.' }
+        if ($processes | Where-Object { try { -not $_.HasExited } catch { $false } }) { throw 'Could not close Spotify to finish the install. Close it and run the command again.' }
     }
     Start-Process -FilePath $installation.Path -ArgumentList '--remote-debugging-port=9222','--remote-debugging-address=127.0.0.1'
 }

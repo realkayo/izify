@@ -40,7 +40,7 @@ function Write-IzifyInstall {
     elseif ($Level -eq 'ERRO') { Write-Host $line -ForegroundColor Red }
     else { Write-Host $line }
 }
-Write-IzifyInstall 'Preparando a instalacao...'
+Write-IzifyInstall 'Preparing install...'
 if (-not $SourceRoot) { $SourceRoot = $PSScriptRoot }
 $files = @('run.ps1','launch.ps1','uninstall.ps1','build.ps1','tools/uninstall.ps1','tools/bundle.ps1','tools/cdp.ps1','tools/auto-start.ps1','tools/launcher.cs',
     'izify-ui.js','src/ui.css','src/panel-extras.js','src/core/logs.js','src/core/storage.js','src/core/assets.js','src/core/performance.js','tools/benchmark.ps1',
@@ -76,18 +76,18 @@ if ($local) {
                 try { $manifest[$file] = $reader.ReadToEnd() } finally { $reader.Dispose() }
             }
         }
-    } catch { Write-IzifyInstall ('Falha no download: ' + $_.Exception.Message) 'ERRO'; throw ('Publish the Izify scripts to realkayo/izify (main) first. Download failed: ' + $_.Exception.Message) }
+    } catch { Write-IzifyInstall ('Download failed: ' + $_.Exception.Message) 'ERRO'; throw ('Publish the Izify scripts to realkayo/izify (main) first. Download failed: ' + $_.Exception.Message) }
 }
 Write-IzifyInstall ($manifest['assets/logo.txt'].TrimEnd()) '' -Logo
 # Validate support before writing the installation, editing PATH/shortcuts or stopping apps.
 if (-not $NoAutoStart) {
     . ([scriptblock]::Create($manifest['tools/auto-start.ps1']))
     $installation = Get-IzifySpotifyInstallation
-    Write-IzifyInstall ($installation.Label + $(if ($installation.Version) { ' - ' + $installation.Version } else { '' })) 'DETECTADO'
+    Write-IzifyInstall ($installation.Label + $(if ($installation.Version) { ' - ' + $installation.Version } else { '' })) 'FOUND'
     $installation = Assert-IzifySpotifyDesktop -SpotifyPath $installation.Path
     $spotifyExe = $installation.Path
 }
-Write-IzifyInstall 'Instalando os arquivos...'
+Write-IzifyInstall 'Copying files...'
 foreach ($file in $files) {
     $target = [System.IO.Path]::GetFullPath((Join-Path $Destination $file))
     if (-not $target.StartsWith($Destination + [System.IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid package path.' }
@@ -115,29 +115,29 @@ if (-not $NoAutoStart) {
     # Import the already-downloaded helper as code, without changing system policy.
     $integrationCode = [IO.File]::ReadAllText((Join-Path $Destination 'tools/auto-start.ps1'), $utf8)
     . ([scriptblock]::Create($integrationCode))
-    Write-IzifyInstall 'Criando o launcher e configurando a abertura automatica...'
+    Write-IzifyInstall 'Building the launcher and setting up auto-start...'
     Stop-IzifyMonitor -Root $Destination
     Build-IzifyLauncher -Root $Destination
     Set-IzifySpotifyShortcuts -Root $Destination
     New-IzifySpotifyShortcuts -Root $Destination -SpotifyPath $spotifyExe
     Install-IzifyAutoStart -Root $Destination
-    Write-IzifyInstall 'Reiniciando o Spotify Desktop para carregar o Izify...'
+    Write-IzifyInstall 'Restarting Spotify to load Izify...'
     Restart-IzifySpotifyDesktop -SpotifyPath $spotifyExe
 }
-Write-IzifyInstall ("Izify instalado em " + $Destination) 'OK'
-if ($NoAutoStart) { Write-IzifyInstall 'Modo manual: izify -Watch.' }
+Write-IzifyInstall ("Izify installed to " + $Destination) 'OK'
+if ($NoAutoStart) { Write-IzifyInstall 'Manual mode: izify -Watch.' }
 else {
-    Write-IzifyInstall 'Abertura automatica configurada nesta sessao e no login do Windows.' 'OK'
-    Write-IzifyInstall 'Spotify Desktop iniciado com depuracao. O monitor carrega o Izify automaticamente.' 'OK'
-    Write-IzifyInstall 'Instalacao concluida. Nas proximas vezes, basta abrir o Spotify pelo atalho criado.' 'OK'
+    Write-IzifyInstall 'Auto-start is on for this session and every Windows sign-in.' 'OK'
+    Write-IzifyInstall 'Spotify is running. Izify loads into it on its own.' 'OK'
+    Write-IzifyInstall 'Done. From now on, just open Spotify from its usual shortcut.' 'OK'
 }
-Write-IzifyInstall 'Para desinstalar: izify uninstall.'
-if ($Launch -and $NoAutoStart) { throw '-Launch exige a instalacao automatica do Izify.' }
+Write-IzifyInstall 'To remove it: izify uninstall'
+if ($Launch -and $NoAutoStart) { throw '-Launch needs the automatic install (drop -NoAutoStart).' }
 } catch {
     $installFailure = $_
     Write-IzifyInstall $installFailure.Exception.Message 'ERRO'
     if (-not $NoPauseOnError) {
-        try { [void](Read-Host 'A instalacao falhou. A janela permanecera aberta ate voce pressionar Enter') } catch {}
+        try { [void](Read-Host 'Install failed. Press Enter to close this window') } catch {}
     }
     throw $installFailure
 }

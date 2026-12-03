@@ -8,7 +8,7 @@ try {
     }
     $Destination = [IO.Path]::GetFullPath($Destination).TrimEnd('\')
     $helper = Join-Path $Destination 'tools/uninstall.ps1'
-    if (-not (Test-Path -LiteralPath $helper)) { throw 'Desinstalador nao encontrado nessa instalacao do Izify.' }
+    if (-not (Test-Path -LiteralPath $helper)) { throw 'Uninstaller not found in this Izify install.' }
     . ([scriptblock]::Create([IO.File]::ReadAllText($helper, [Text.Encoding]::UTF8)))
     Uninstall-Izify -Root $Destination -NoPath:$NoPath -NoDetach:$NoDetach -DeferCmdRemoval:$DeferCmdRemoval
     Write-Host '[OK] Izify desinstalado. Atalhos restaurados e inicio automatico removido.'
