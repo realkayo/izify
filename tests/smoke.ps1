@@ -364,7 +364,7 @@ Eval-Test @'
  const bridge=window.__izifyDownloadBridge,controller=new AbortController();
  const promise=bridge.request('search',{query:'cancel fixture'},controller.signal).catch(e=>e.message);
  controller.abort();const batch=bridge.drain();
- if(batch.cancelled.length!==1||!(/cancelada/.test(await promise)))throw new Error('Download cancellation failed');
+ if(batch.cancelled.length!==1||!(/Cancelled/.test(await promise)))throw new Error('Download cancellation failed');
  return true;
 })()
 '@ | Out-Null

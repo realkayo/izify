@@ -64,7 +64,7 @@ notification bell (circled in the screenshot above). The panel opens on the righ
 
 | | |
 |---|---|
-| **Themes** | Izify, Kuromi, Gaara, Oceano, Sunset, Rosa, AMOLED and more, plus the stock Spotify look |
+| **Themes** | Izify, Kuromi, Gaara, Ocean, Sunset, Pink, AMOLED, Light, Mist and Coffee, plus the stock Spotify look |
 | **Colors and style** | Change colors, the background and the look of the app yourself |
 | **Lyrics** | Bigger, focused lyrics view with theme markers |
 | **Adblock** | Built-in plugin that hides ads in the app |

@@ -8,7 +8,7 @@
     let engine=null,closed=false;
     const lyrics=M.createLyricsDecoration({getState,setPreference}),gaaraHome=M.createGaaraHome({getState,setPreference});
     const listeners=new Set();
-    const writable=fn=>(...args)=>{if(closed)throw new Error('A personalização foi encerrada. Obtenha a API do Izify atual.');return fn(...args);};
+    const writable=fn=>(...args)=>{if(closed)throw new Error('This personalization API was closed. Get the current Izify API.');return fn(...args);};
     const style=(id,text)=>{let node=document.getElementById(id);if(!node){node=document.createElement('style');node.id=id;document.head.append(node);}node.textContent=text;};
     function syncButton(state=getState()){
       const button=getButton();if(!button)return;
@@ -51,7 +51,7 @@
       reset:writable(()=>reset()),
       getStatus:status,
       getAsset:name=>M.assetURL(name)||null,
-      subscribe:writable(fn=>{if(typeof fn!=='function')throw new TypeError('Use uma função para acompanhar o tema.');listeners.add(fn);return()=>listeners.delete(fn);}),
+      subscribe:writable(fn=>{if(typeof fn!=='function')throw new TypeError('Pass a function to follow theme changes.');listeners.add(fn);return()=>listeners.delete(fn);}),
     });
     return {api,apply,syncButton,status,destroy(){closed=true;listeners.clear();gaaraHome.destroy();lyrics.destroy();engine?.destroy();engine=null;delete document.documentElement.dataset.izifyCharacter;for(const id of ['izify-theme','izify-custom'])document.getElementById(id)?.remove();}};
   };

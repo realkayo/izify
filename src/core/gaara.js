@@ -7,9 +7,9 @@
   const alpha=(hex,a)=>`rgba(${rgb(hex).join(',')},${a})`;
   function palette(accent,bg,panel,card,text,subtext){return {...M.themePresets.gaara.colors,accent,bg,panel,card,text,subtext,button:accent,selection:accent,border:mix(panel,text,.16),hover:mix(card,text,.1),tooltip:card,scrollbar:mix(panel,text,.32)};}
   M.gaaraAtmospheres={
-    dusk:{name:'Crepúsculo',colors:palette('#e9b86c','#140f0d','#211915','#30231c','#fff1db','#cbb39b')},
-    dunes:{name:'Dunas',colors:palette('#e2c39a','#171511','#242017','#342c1e','#fff5df','#c6b99d')},
-    night:{name:'Suna à noite',colors:palette('#91c5b9','#0d1212','#141d1c','#1d2a27','#ecf6ee','#adc2b8')},
+    dusk:{name:'Dusk',colors:palette('#e9b86c','#140f0d','#211915','#30231c','#fff1db','#cbb39b')},
+    dunes:{name:'Dunes',colors:palette('#e2c39a','#171511','#242017','#342c1e','#fff5df','#c6b99d')},
+    night:{name:'Suna at night',colors:palette('#91c5b9','#0d1212','#141d1c','#1d2a27','#ecf6ee','#adc2b8')},
   };
   M.applyGaaraAtmosphere=(state,id)=>{
     const mood=M.gaaraAtmospheres[id];if(!mood||M.themeCharacter(state)!=='gaara')return;
@@ -71,12 +71,12 @@
       const next=document.querySelector('[data-testid="home-page"]');
       if(!next){remove();return;}
       if(home!==next||!banner?.isConnected){
-        remove();home=next;banner=document.createElement('section');banner.className='izify-gaara-home';banner.setAttribute('aria-label','Gaara · Vila da Areia');
+        remove();home=next;banner=document.createElement('section');banner.className='izify-gaara-home';banner.setAttribute('aria-label','Gaara · Sand Village');
         const copy=document.createElement('div');copy.className='izify-gaara-home-copy';
         const kicker=document.createElement('span');kicker.className='izify-gaara-home-kicker';kicker.textContent='SUNAGAKURE / QUINTO KAZEKAGE';
-        const title=document.createElement('strong');title.textContent='Sua música. Seu refúgio.';
-        const subtitle=document.createElement('small');subtitle.textContent='Escolha a atmosfera da sua Vila da Areia.';
-        const palettes=document.createElement('div');palettes.className='izify-gaara-home-palettes';palettes.setAttribute('role','group');palettes.setAttribute('aria-label','Atmosfera do Gaara');
+        const title=document.createElement('strong');title.textContent='Your music. Your hideout.';
+        const subtitle=document.createElement('small');subtitle.textContent='Pick the mood for your Sand Village.';
+        const palettes=document.createElement('div');palettes.className='izify-gaara-home-palettes';palettes.setAttribute('role','group');palettes.setAttribute('aria-label','Gaara mood');
         for(const [id,mood] of Object.entries(M.gaaraAtmospheres)){const button=document.createElement('button');button.type='button';button.textContent=mood.name;button.dataset.atmosphere=id;button.addEventListener('click',()=>setPreference('decor.gaaraAtmosphere',id));palettes.append(button);}
         copy.append(kicker,title,subtitle,palettes);
         const emblem=document.createElement('img');emblem.className='izify-gaara-home-seal';emblem.src=M.assetURL('gaaraSeal');emblem.alt='';emblem.setAttribute('aria-hidden','true');

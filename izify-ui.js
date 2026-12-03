@@ -1,15 +1,15 @@
 /* ==========================================================================
-   IZIFY — UI + personalização para o Spotify Desktop
-   - Espera o Spotify carregar
-   - Mostra tela de boas-vindas (estilo Spotify) com link do Discord + OK
-   - Adiciona um botão na topbar que abre o menu de personalização
-   - Tudo é salvo em localStorage e aplicado em tempo real
+   IZIFY — UI and customization for Spotify Desktop
+   - Waits for Spotify to load
+   - Shows a welcome screen with an OK button
+   - Adds a top bar button that opens the customization menu
+   - Saves everything in localStorage and applies it live
    ========================================================================== */
 (() => {
   'use strict';
   const M = window.__izifyModules, assets = window.__izifyAssets;
-  if (!M?.createPlugins || !assets?.css) throw new Error("Execute run.ps1 para carregar o pacote Izify.");
-  if (!M.themePresets || !M.createPersonalization) throw new Error('Reinicie o runner ou atualize a instalação para carregar os novos temas do Izify.');
+  if (!M?.createPlugins || !assets?.css) throw new Error("Run run.ps1 to load the Izify bundle.");
+  if (!M.themePresets || !M.createPersonalization) throw new Error('Restart the runner or update your install to load the new Izify themes.');
   const logs = M.createLogs(), log = logs.scoped("izify"), storage = M.createStorage(log);
   let extras, themeEngine;
   const performanceControl=M.createPerformance({storage,onChange:()=>{applyTheme();const input=panel?.querySelector('#performanceMode');if(input)input.value=performanceControl.api.getState().mode;}});
@@ -102,7 +102,7 @@
   let saveTimer;
   function save() {
     try { localStorage.setItem(CFG.storageKey, JSON.stringify(state)); }
-    catch (e) { toast('Não deu pra salvar (imagem muito grande?)'); }
+    catch (e) { toast('Could not save (image too big?)'); }
   }
   let themeFrame, themeTimer;
   function flushTheme(){cancelAnimationFrame(themeFrame);themeFrame=null;clearTimeout(themeTimer);themeTimer=null;if(!dead)applyTheme();}
@@ -178,21 +178,21 @@
   function showWelcome() {
     ensureHost();
     const ov = el(`
-<div class="overlay" role="dialog" aria-modal="true" aria-label="Bem-vindo ao Izify">
+<div class="overlay" role="dialog" aria-modal="true" aria-label="Welcome to Izify">
   <div class="modal">
     <pre class="ascii-welcome" aria-label="Logo Izify">${escHtml(assets.logo)}</pre>
-    <h1>Bem-vindo ao Izify</h1>
-    <p class="lead">O seu Spotify, do seu jeito. O Izify foi carregado com sucesso.</p>
+    <h1>Welcome to Izify</h1>
+    <p class="lead">Your Spotify, your way. Izify is loaded.</p>
     <ul class="feat">
-      <li>${svg(I.check)}<span>Cores, temas e fundo totalmente personalizáveis</span></li>
-      <li>${svg(I.check)}<span>Procure o botão <b>paleta</b> na barra superior para abrir o menu</span></li>
-      <li>${svg(I.check)}<span>Tudo é salvo automaticamente e aplicado na hora</span></li>
+      <li>${svg(I.check)}<span>Change colors, themes and the background</span></li>
+      <li>${svg(I.check)}<span>Click the <b>palette</b> button in the top bar to open the menu</span></li>
+      <li>${svg(I.check)}<span>Everything saves on its own and applies right away</span></li>
     </ul>
     <div class="btns">
-      <button class="btn ghost" id="welcomeSettings">Personalizar</button>
+      <button class="btn ghost" id="welcomeSettings">Customize</button>
       <button class="btn primary" id="ok">OK</button>
     </div>
-    <label class="dont"><input type="checkbox" id="dont"> Não mostrar novamente</label>
+    <label class="dont"><input type="checkbox" id="dont"> Don't show again</label>
   </div>
 </div>`);
     layer.appendChild(ov);
@@ -228,7 +228,7 @@
 <div class="row"><label>${label}</label><div class="ctl">
   <input type="text" class="hex" data-path="${path}" data-kind="color" data-opt="1" maxlength="7" placeholder="auto" spellcheck="false">
   <input type="color" data-path="${path}" data-kind="color" data-opt="1">
-  <button class="mini" data-clear="${path}" title="Voltar ao automático" aria-label="Automático">${svg(I.close)}</button>
+  <button class="mini" data-clear="${path}" title="Back to automatic" aria-label="Automatic">${svg(I.close)}</button>
 </div></div>`;
   const chkRow = (path, label) => `<label class="chk"><input type="checkbox" data-path="${path}"> ${label}</label>`;
   const selRow = (path, label, opts) => `
@@ -246,145 +246,145 @@
 
     panel = el(`
 <div class="panel" id="panel" role="dialog" aria-label="Izify">
-  <div class="ph"><div class="pt"><pre class="ascii-mini" aria-hidden="true">${escHtml(assets.logo)}</pre>Izify</div><button class="x" id="px" aria-label="Fechar">${svg(I.close)}</button></div>
+  <div class="ph"><div class="pt"><pre class="ascii-mini" aria-hidden="true">${escHtml(assets.logo)}</pre>Izify</div><button class="x" id="px" aria-label="Close">${svg(I.close)}</button></div>
   <div class="tabs">
-    <button class="tab on" data-t="cores">Cores</button>
-    <button class="tab" data-t="fundo">Fundo</button>
-    <button class="tab" data-t="estilo">Estilo</button>
+    <button class="tab on" data-t="cores">Colors</button>
+    <button class="tab" data-t="fundo">Background</button>
+    <button class="tab" data-t="estilo">Style</button>
     <button class="tab" data-t="plugins">Plugins</button>
     <button class="tab" data-t="dev" hidden>Dev</button>
-    <button class="tab" data-t="avancado">Avançado</button>
+    <button class="tab" data-t="avancado">Advanced</button>
   </div>
   <div class="body">
     <section data-tab="cores" class="on">
-      <div class="h">Temas</div>
-      <div class="theme-preview" id="themePreview" aria-label="Prévia das cores do tema"><div class="preview-cover" aria-hidden="true">♫</div><div class="preview-track"><strong>Seu Spotify, do seu jeito</strong><span id="themeCaption">Spotify</span><div class="preview-progress"><i></i></div></div><span class="preview-play" aria-hidden="true">▶</span></div>
+      <div class="h">Themes</div>
+      <div class="theme-preview" id="themePreview" aria-label="Theme color preview"><div class="preview-cover" aria-hidden="true">♫</div><div class="preview-track"><strong>Your Spotify, your way</strong><span id="themeCaption">Spotify</span><div class="preview-progress"><i></i></div></div><span class="preview-play" aria-hidden="true">▶</span></div>
       <div class="presets">${presetsHtml}</div>
-      <p class="hint">Cada tema aplica cores, fundo e formato. Você pode ajustar tudo abaixo e salvar um perfil.</p>
-      <div class="acts"><button class="btn ghost sm" id="themeImport">Importar color.ini</button><input id="themeFile" type="file" accept=".ini" hidden><select id="themeScheme" aria-label="Paleta importada" hidden></select></div>
-      <div class="h">Cores</div>
-      ${colorRow('colors.accent', 'Destaque')}
-      ${colorRow('colors.bg', 'Fundo (atrás dos painéis)')}
-      ${colorRow('colors.panel', 'Painéis')}
-      ${colorRow('colors.card', 'Cartões e menus')}
-      ${colorRow('colors.text', 'Texto')}
-      ${colorRow('colors.subtext', 'Texto secundário')}
-      <details class="theme-details"><summary>Mais cores</summary>
-      ${colorRow('colors.button', 'Botões de destaque')}
-      ${colorRow('colors.border', 'Bordas')}
-      ${colorRow('colors.hover', 'Ao passar o mouse')}
-      ${colorRow('colors.selection', 'Seleção')}
-      ${colorRow('colors.tooltip', 'Dicas flutuantes')}
-      ${colorRow('colors.scrollbar', 'Barra de rolagem')}
-      ${colorRow('colors.shadow', 'Sombras')}
+      <p class="hint">Each theme sets colors, background and shape. Tweak anything below and save it as a profile.</p>
+      <div class="acts"><button class="btn ghost sm" id="themeImport">Import color.ini</button><input id="themeFile" type="file" accept=".ini" hidden><select id="themeScheme" aria-label="Imported palette" hidden></select></div>
+      <div class="h">Colors</div>
+      ${colorRow('colors.accent', 'Accent')}
+      ${colorRow('colors.bg', 'Background (behind panels)')}
+      ${colorRow('colors.panel', 'Panels')}
+      ${colorRow('colors.card', 'Cards and menus')}
+      ${colorRow('colors.text', 'Text')}
+      ${colorRow('colors.subtext', 'Secondary text')}
+      <details class="theme-details"><summary>More colors</summary>
+      ${colorRow('colors.button', 'Accent buttons')}
+      ${colorRow('colors.border', 'Borders')}
+      ${colorRow('colors.hover', 'Hover')}
+      ${colorRow('colors.selection', 'Selection')}
+      ${colorRow('colors.tooltip', 'Tooltips')}
+      ${colorRow('colors.scrollbar', 'Scrollbar')}
+      ${colorRow('colors.shadow', 'Shadows')}
       </details>
-      <details class="theme-details"><summary>Cores por área</summary>
-      <div class="hint">Cor própria por área. O × volta ao automático.</div>
-      ${areaRow('areas.sidebar', 'Barra lateral')}
-      ${areaRow('areas.topbar', 'Barra superior')}
-      ${areaRow('areas.main', 'Conteúdo principal')}
-      ${areaRow('areas.rightbar', 'Painel da direita')}
-      ${areaRow('areas.player', 'Barra do player')}
-      ${areaRow('areas.progress', 'Barra de progresso')}
-      ${areaRow('areas.volume', 'Barra de volume')}
+      <details class="theme-details"><summary>Colors by area</summary>
+      <div class="hint">Set a color for each area. × goes back to automatic.</div>
+      ${areaRow('areas.sidebar', 'Sidebar')}
+      ${areaRow('areas.topbar', 'Top bar')}
+      ${areaRow('areas.main', 'Main content')}
+      ${areaRow('areas.rightbar', 'Right panel')}
+      ${areaRow('areas.player', 'Player bar')}
+      ${areaRow('areas.progress', 'Progress bar')}
+      ${areaRow('areas.volume', 'Volume bar')}
       ${areaRow('areas.menus', 'Menus')}
-      ${areaRow('areas.search', 'Busca')}
+      ${areaRow('areas.search', 'Search')}
       </details>
-      <div class="h">Meus perfis</div>
-      <div class="acts"><input class="txt" id="profName" placeholder="Nome do perfil" maxlength="32" spellcheck="false"><button class="btn primary sm" id="profSave">Salvar</button></div>
+      <div class="h">My profiles</div>
+      <div class="acts"><input class="txt" id="profName" placeholder="Profile name" maxlength="32" spellcheck="false"><button class="btn primary sm" id="profSave">Save</button></div>
       <div id="profList"></div>
     </section>
 
     <section data-tab="fundo">
-      <div class="h">Imagem de fundo</div>
-      <input class="txt" id="bgUrl" placeholder="Cole a URL de uma imagem (https://...)" spellcheck="false">
+      <div class="h">Background image</div>
+      <input class="txt" id="bgUrl" placeholder="Paste an image URL (https://...)" spellcheck="false">
       <div class="acts">
-        <button class="btn ghost sm" id="bgUpload">Escolher do computador</button>
-        <button class="btn ghost sm" id="bgClear">Remover</button>
+        <button class="btn ghost sm" id="bgUpload">Choose from your PC</button>
+        <button class="btn ghost sm" id="bgClear">Remove</button>
       </div>
       <input type="file" id="bgFile" accept="image/*" hidden>
       <div class="hint" id="bgState"></div>
-      ${selRow('bg.fit', 'Ajuste', [['cover', 'Preencher'], ['contain', 'Conter'], ['tile', 'Repetir']])}
-      ${selRow('bg.position', 'Posição', [['center', 'Centro'], ['top', 'Topo'], ['bottom', 'Base'], ['left', 'Esquerda'], ['right', 'Direita']])}
-      <div class="h">Filtros</div>
-      ${rangeRow('bg.blur', 'Desfoque', 0, 40, 'px')}
-      ${rangeRow('bg.dim', 'Escurecer', 0, 90, '%')}
-      ${rangeRow('bg.brightness', 'Brilho', 20, 150, '%')}
-      ${rangeRow('bg.saturate', 'Saturação', 0, 200, '%')}
-      <div class="h">Painéis</div>
-      ${rangeRow('bg.panelOpacity', 'Opacidade', 20, 100, '%')}
-      ${rangeRow('bg.glass', 'Vidro (blur)', 0, 40, 'px')}
-      <div class="hint">Diminua a opacidade para o fundo aparecer; o vidro desfoca o que fica atrás dos painéis.</div>
-      <div class="h">Gradiente (usado quando não há imagem)</div>
-      ${chkRow('bg.gradient', 'Ativar gradiente')}
-      ${colorRow('bg.g1', 'Cor inicial')}
-      ${colorRow('bg.g2', 'Cor final')}
-      ${rangeRow('bg.gAngle', 'Ângulo', 0, 360, '°')}
-      <div class="h">Detalhes do fundo</div>
-      ${selRow('bg.pattern', 'Estampa', [['none','Nenhuma'],['kuromi','Kuromi · caveiras e estrelas'],['stars','Estrelas'],['dots','Pontos']])}
-      ${rangeRow('bg.patternOpacity', 'Intensidade', 0, 60, '%')}
-      ${selRow('decor.wallpaper','Fundo especial',[['none','Nenhum'],['kuromi','Kuromi · preto'],['gaara','Gaara · pôr do sol']])}
+      ${selRow('bg.fit', 'Fit', [['cover', 'Fill'], ['contain', 'Contain'], ['tile', 'Tile']])}
+      ${selRow('bg.position', 'Position', [['center', 'Center'], ['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']])}
+      <div class="h">Filters</div>
+      ${rangeRow('bg.blur', 'Blur', 0, 40, 'px')}
+      ${rangeRow('bg.dim', 'Dim', 0, 90, '%')}
+      ${rangeRow('bg.brightness', 'Brightness', 20, 150, '%')}
+      ${rangeRow('bg.saturate', 'Saturation', 0, 200, '%')}
+      <div class="h">Panels</div>
+      ${rangeRow('bg.panelOpacity', 'Opacity', 20, 100, '%')}
+      ${rangeRow('bg.glass', 'Glass (blur)', 0, 40, 'px')}
+      <div class="hint">Lower the opacity to let the background show through. Glass blurs what sits behind the panels.</div>
+      <div class="h">Gradient (used when there is no image)</div>
+      ${chkRow('bg.gradient', 'Use gradient')}
+      ${colorRow('bg.g1', 'Start color')}
+      ${colorRow('bg.g2', 'End color')}
+      ${rangeRow('bg.gAngle', 'Angle', 0, 360, '°')}
+      <div class="h">Background details</div>
+      ${selRow('bg.pattern', 'Pattern', [['none','None'],['kuromi','Kuromi · skulls and stars'],['stars','Stars'],['dots','Dots']])}
+      ${rangeRow('bg.patternOpacity', 'Strength', 0, 60, '%')}
+      ${selRow('decor.wallpaper','Special background',[['none','None'],['kuromi','Kuromi · black'],['gaara','Gaara · sunset']])}
     </section>
 
     <section data-tab="estilo">
-      <div class="h">Texto</div>
+      <div class="h">Text</div>
       ${M.panelSections.fonts}
-      ${rangeRow('style.letterSpacing', 'Espaçamento das letras', -1, 4, 'px', 0.1)}
-      ${rangeRow('style.fontScale', 'Tamanho do texto', 85, 125, '%')}
-      <div class="h">Formato e espaço</div>
-      ${rangeRow('style.surfaceRadius', 'Cantos dos painéis', 0, 28, 'px')}
-      ${rangeRow('style.cardRound', 'Cantos dos cartões', 0, 28, 'px')}
-      ${rangeRow('style.coverRound', 'Cantos das capas', 0, 32, 'px')}
-      ${rangeRow('style.buttonRound', 'Cantos dos botões', 0, 32, 'px')}
-      ${rangeRow('style.gapSize', 'Espaço entre painéis', 0, 20, 'px')}
-      ${rangeRow('style.rowHeight', 'Altura das faixas', 40, 80, 'px')}
-      ${rangeRow('style.progressHeight', 'Espessura das barras', 2, 10, 'px')}
-      <div class="h">Tema especial</div>
-      ${selRow('decor.icon','Ícone do Izify',[['none','Paleta'],['kuromi','Cabeça da Kuromi'],['gaara','Gaara · selo 愛']])}
-      ${selRow('decor.progressHandle','Marcador do progresso',[['none','Original'],['kuromi','Cabeça da Kuromi'],['gaara','Gaara · selo 愛']])}
+      ${rangeRow('style.letterSpacing', 'Letter spacing', -1, 4, 'px', 0.1)}
+      ${rangeRow('style.fontScale', 'Text size', 85, 125, '%')}
+      <div class="h">Shape and spacing</div>
+      ${rangeRow('style.surfaceRadius', 'Panel corners', 0, 28, 'px')}
+      ${rangeRow('style.cardRound', 'Card corners', 0, 28, 'px')}
+      ${rangeRow('style.coverRound', 'Cover corners', 0, 32, 'px')}
+      ${rangeRow('style.buttonRound', 'Button corners', 0, 32, 'px')}
+      ${rangeRow('style.gapSize', 'Gap between panels', 0, 20, 'px')}
+      ${rangeRow('style.rowHeight', 'Track row height', 40, 80, 'px')}
+      ${rangeRow('style.progressHeight', 'Bar thickness', 2, 10, 'px')}
+      <div class="h">Special theme</div>
+      ${selRow('decor.icon','Izify icon',[['none','Palette'],['kuromi','Kuromi head'],['gaara','Gaara · 愛 seal']])}
+      ${selRow('decor.progressHandle','Progress marker',[['none','Original'],['kuromi','Kuromi head'],['gaara','Gaara · 愛 seal']])}
       <div id="gaaraFeatures" class="gaara-options" hidden>
-      <div class="h">Gaara · Arte da Areia</div>
-      <p class="hint">Selo 愛, dunas e as noites de Sunagakure. O pequeno Kazekage acompanha sua música.</p>
-      ${selRow('decor.gaaraAtmosphere','Atmosfera',[['dusk','Crepúsculo'],['dunes','Dunas'],['night','Suna à noite'],['custom','Suas cores']])}
-      ${chkRow('decor.gaaraHome','Refúgio de Sunagakure na Home')}
-      ${chkRow('decor.gaaraSand','Contornos de areia')}
-      ${chkRow('decor.gaaraSeal','Símbolo 愛 nas letras e na Home')}
-      ${chkRow('decor.gaaraFocus','Foco no verso que está tocando')}
+      <div class="h">Gaara · Sand Art</div>
+      <p class="hint">The 愛 seal, dunes and Sunagakure nights. Little Kazekage keeps you company while you listen.</p>
+      ${selRow('decor.gaaraAtmosphere','Mood',[['dusk','Dusk'],['dunes','Dunes'],['night','Suna at night'],['custom','Your colors']])}
+      ${chkRow('decor.gaaraHome','Sunagakure banner on Home')}
+      ${chkRow('decor.gaaraSand','Sand outlines')}
+      ${chkRow('decor.gaaraSeal','愛 symbol on lyrics and Home')}
+      ${chkRow('decor.gaaraFocus','Focus on the line being sung')}
       </div>
-      <div class="h">Efeitos</div>
-      ${chkRow('style.albumTint', 'Manter as cores da capa no cabeçalho')}
-      ${chkRow('style.borders', 'Mostrar bordas nos painéis')}
-      ${chkRow('style.shadows', 'Sombras suaves nos painéis')}
-      ${chkRow('style.noAnim', 'Desativar animações e transições')}
+      <div class="h">Effects</div>
+      ${chkRow('style.albumTint', 'Keep cover colors in the header')}
+      ${chkRow('style.borders', 'Show panel borders')}
+      ${chkRow('style.shadows', 'Soft panel shadows')}
+      ${chkRow('style.noAnim', 'Turn off animations and transitions')}
     </section>
 
     <section data-tab="plugins">${M.panelSections.plugins}</section>
     <section data-tab="dev">${M.panelSections.dev}</section>
     <section data-tab="avancado">
-      <div class="h">Desempenho</div>
-      <label class="row"><span>Modo de renderização</span><select id="performanceMode"><option value="normal">Visual completo</option><option value="light">Leve</option></select></label>
-      <p class="hint">Leve mantém a paleta e os ícones; desativa fundos decorativos, vidro, sombras e animações. Pausa vídeos decorativos e prefere áudio quando o Spotify oferece essa opção.</p>
-      <div class="h">CSS personalizado</div>
-      <textarea data-path="css" spellcheck="false" placeholder="/* seu CSS aqui */"></textarea>
-      <div class="h">JavaScript personalizado</div>
-      <textarea id="jsCode" data-path="js.code" spellcheck="false" placeholder="// seu JS aqui (Ctrl+Enter executa)&#10;// pode usar await e return"></textarea>
-      <label class="chk"><input type="checkbox" data-path="js.autorun"> Executar automaticamente ao iniciar o Spotify</label>
+      <div class="h">Performance</div>
+      <label class="row"><span>Render mode</span><select id="performanceMode"><option value="normal">Full</option><option value="light">Light</option></select></label>
+      <p class="hint">Light keeps the palette and icons, and turns off decorative backgrounds, glass, shadows and animations. It also pauses decorative videos and prefers audio when Spotify offers it.</p>
+      <div class="h">Custom CSS</div>
+      <textarea data-path="css" spellcheck="false" placeholder="/* your CSS here */"></textarea>
+      <div class="h">Custom JavaScript</div>
+      <textarea id="jsCode" data-path="js.code" spellcheck="false" placeholder="// your JS here (Ctrl+Enter runs it)&#10;// await and return work"></textarea>
+      <label class="chk"><input type="checkbox" data-path="js.autorun"> Run on its own when Spotify starts</label>
       <div class="acts">
-        <button class="btn primary sm" id="jsRun">Executar</button>
-        <button class="btn ghost sm" id="jsClear">Limpar</button>
+        <button class="btn primary sm" id="jsRun">Run</button>
+        <button class="btn ghost sm" id="jsClear">Clear</button>
       </div>
       <div class="jsout" id="jsOut"></div>
-      <div class="hint warn">Só execute código em que você confia: ele roda com acesso total ao Spotify.</div>
-      <div class="h">Exportar / importar configuração</div>
-      <textarea id="cfgJson" spellcheck="false" placeholder="Cole aqui uma configuração para importar"></textarea>
+      <div class="hint warn">Only run code you trust. It gets full access to Spotify.</div>
+      <div class="h">Export / import settings</div>
+      <textarea id="cfgJson" spellcheck="false" placeholder="Paste settings here to import them"></textarea>
       <div class="acts">
-        <button class="btn ghost sm" id="cfgCopy">Copiar atual</button>
-        <button class="btn ghost sm" id="cfgImport">Importar</button>
+        <button class="btn ghost sm" id="cfgCopy">Copy current</button>
+        <button class="btn ghost sm" id="cfgImport">Import</button>
       </div>
     </section>
   </div>
   <div class="pf">
-    <button class="link" id="reset">Restaurar padrão</button>
+    <button class="link" id="reset">Reset to default</button>
     <button class="hint version" id="izifyVersion">Izify · v${CFG.version}</button>
   </div>
 </div>`);
@@ -405,7 +405,7 @@
       if (devUnlocked || ++devClicks < 10) return;
       devUnlocked = true;
       q('[data-t="dev"]').hidden = false;
-      toast('Modo Dev ativado');
+      toast('Dev mode on');
     });
 
     /* inputs genéricos (data-path) */
@@ -431,12 +431,12 @@
       applyPreset(b.dataset.preset);
     }));
     let importedSchemes = {};
-    const useScheme = () => { const scheme=importedSchemes[q('#themeScheme').value];if(!scheme)return;Object.assign(state.colors,scheme.colors);Object.assign(state.areas,scheme.areas);state.preset='custom';syncControls();commit();toast('Paleta aplicada. Ajuste o formato na aba Estilo.'); };
+    const useScheme = () => { const scheme=importedSchemes[q('#themeScheme').value];if(!scheme)return;Object.assign(state.colors,scheme.colors);Object.assign(state.areas,scheme.areas);state.preset='custom';syncControls();commit();toast('Palette applied. Adjust the shape in the Style tab.'); };
     q('#themeImport').addEventListener('click',()=>q('#themeFile').click());
     q('#themeFile').addEventListener('change',async e=>{
       const file=e.target.files[0];if(!file)return;
       try{
-        if(file.size>128*1024)throw new Error('Escolha um color.ini de até 128 KB.');
+        if(file.size>128*1024)throw new Error('Pick a color.ini up to 128 KB.');
         importedSchemes=M.parseThemeINI(await file.text());
         q('#themeScheme').replaceChildren(...Object.keys(importedSchemes).map(name=>{const option=document.createElement('option');option.value=name;option.textContent=name;return option;}));
         q('#themeScheme').hidden=false;useScheme();
@@ -472,7 +472,7 @@
         js: { ...state.js, autorun: false },
       }, null, 2);
       q('#cfgJson').value = txt;
-      try { await navigator.clipboard.writeText(txt); toast('Configuração copiada'); } catch (e) { toast('Copie manualmente do campo'); }
+      try { await navigator.clipboard.writeText(txt); toast('Settings copied'); } catch (e) { toast('Copy it from the box by hand'); }
     });
     q('#cfgImport').addEventListener('click', () => {
       try {
@@ -481,13 +481,13 @@
         const hadJs = !!(state.js && state.js.code);
         state.js.autorun = false;
         syncControls(); commit();
-        toast(hadJs ? 'Importado. O JS NÃO foi executado: revise antes de rodar' : 'Configuração importada');
-      } catch (e) { toast('JSON inválido'); }
+        toast(hadJs ? 'Imported. The JS was NOT run: check it before running' : 'Settings imported');
+      } catch (e) { toast('Invalid JSON'); }
     });
 
     q('#reset').addEventListener('click', () => {
       state = clone(DEFAULTS);
-      syncControls(); commit(); toast('Tudo restaurado');
+      syncControls(); commit(); toast('Everything reset');
     });
     q('#px').addEventListener('click', closePanel);
 
@@ -534,7 +534,7 @@
     const u = shadow.querySelector('#bgUrl');
     if (u && u !== active) u.value = state.bg.image.startsWith('data:') ? '' : state.bg.image;
     const st = shadow.querySelector('#bgState');
-    if (st) st.textContent = state.bg.image ? (state.bg.image.startsWith('data:') ? 'Imagem local aplicada.' : 'Imagem por URL aplicada.') : 'Nenhuma imagem de fundo.';
+    if (st) st.textContent = state.bg.image ? (state.bg.image.startsWith('data:') ? 'Local image applied.' : 'Image from URL applied.') : 'No background image.';
   }
 
   function setBg(url) {
@@ -554,7 +554,7 @@
         cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
         setBg(cv.toDataURL('image/jpeg', 0.85));
       };
-      img.onerror = () => toast('Imagem inválida');
+      img.onerror = () => toast('Invalid image');
       img.src = rd.result;
     };
     rd.readAsDataURL(file);
@@ -588,20 +588,20 @@
     const names = Object.keys(loadProfiles());
     box.innerHTML = names.length
       ? names.map((n) => `<div class="prof"><span title="${escHtml(n)}">${escHtml(n)}</span><span class="pa">
-          <button class="btn ghost sm" data-pload="${escHtml(n)}">Aplicar</button>
-          <button class="mini" data-pdel="${escHtml(n)}" aria-label="Excluir">${svg(I.close)}</button></span></div>`).join('')
-      : '<div class="hint">Nenhum perfil salvo ainda.</div>';
+          <button class="btn ghost sm" data-pload="${escHtml(n)}">Apply</button>
+          <button class="mini" data-pdel="${escHtml(n)}" aria-label="Delete">${svg(I.close)}</button></span></div>`).join('')
+      : '<div class="hint">No saved profiles yet.</div>';
   }
 
   function saveProfile(name) {
     name = (name || '').trim().slice(0, 32);
-    if (!name) { toast('Dê um nome ao perfil'); return; }
+    if (!name) { toast('Give the profile a name'); return; }
     const { js, ...snap } = clone(state); // o JS personalizado nunca entra em perfis
     const all = loadProfiles();
     all[name] = snap;
     try { localStorage.setItem(PROF_KEY, JSON.stringify(all)); }
-    catch (e) { toast('Sem espaço (imagem muito grande?)'); return; }
-    renderProfiles(); toast('Perfil "' + name + '" salvo');
+    catch (e) { toast('Out of space (image too big?)'); return; }
+    renderProfiles(); toast('Profile "' + name + '" saved');
   }
 
   function applyProfile(name) {
@@ -610,7 +610,7 @@
     const keepJs = state.js;
     state = merge(clone(DEFAULTS), snap);
     state.js = keepJs;
-    syncControls(); commit(); toast('Perfil "' + name + '" aplicado');
+    syncControls(); commit(); toast('Profile "' + name + '" applied');
   }
 
   function deleteProfile(name) {
@@ -630,7 +630,7 @@
 
   async function runUserJS(code, silent) {
     code = (code || '').trim();
-    if (!code) { if (!silent) showJsOut('Nada para executar.', ''); return; }
+    if (!code) { if (!silent) showJsOut('Nothing to run.', ''); return; }
     try {
       let fn;
       try {
@@ -643,7 +643,7 @@
       const res = await fn(window.izify);
       log.ok('JavaScript personalizado executado');
       if (!silent) {
-        let out = 'Executado com sucesso.';
+        let out = 'Ran without errors.';
         if (res !== undefined) {
           try { out += '\n→ ' + (typeof res === 'string' ? res : JSON.stringify(res, null, 2)); }
           catch (e) { out += '\n→ ' + String(res); }
@@ -653,8 +653,8 @@
     } catch (e) {
       const msg = (e && e.stack) ? String(e.message || e) : String(e);
       log.error('JS personalizado:', e);
-      if (silent) toast('Erro no JS ao iniciar: ' + msg.slice(0, 80));
-      else showJsOut('Erro: ' + msg, 'err');
+      if (silent) toast('JS error on start: ' + msg.slice(0, 80));
+      else showJsOut('Error: ' + msg, 'err');
     }
   }
 
@@ -662,7 +662,7 @@
   function mountButton() {
     if (dead || !document.body) return;
     if (!btn) {
-      btn = el(`<button id="izify-btn" title="Izify — Personalizar" aria-label="Izify">${svg(I.palette)}</button>`);
+      btn = el(`<button id="izify-btn" title="Izify — Customize" aria-label="Izify">${svg(I.palette)}</button>`);
       btn.addEventListener('click', (e) => { e.stopPropagation(); togglePanel(); });
       btn.dataset.open = 'false';
     }
@@ -744,7 +744,7 @@
     migratePreferences(); save();
 
     const ok = await waitFor(spotifyReady, CFG.loadTimeout);
-    if (!ok) console.warn('[Izify] Spotify demorou pra carregar — seguindo mesmo assim (botão flutuante).');
+    if (!ok) console.warn('[Izify] Spotify took too long to load, continuing anyway (floating button).');
     await sleep(CFG.settleDelay);
     if (dead) return;
 
@@ -768,7 +768,7 @@
   // atalhos úteis pra debug no console
   window.izify = {
     open: openPanel, close: closePanel, welcome: showWelcome, destroy, ready, logs, plugins,performance:performanceControl.api,
-    set: (path, value) => { if (get(path) === undefined) throw new Error("Preferência desconhecida"); set(path, value); syncControls(); commit(); },
+    set: (path, value) => { if (get(path) === undefined) throw new Error("Unknown setting"); set(path, value); syncControls(); commit(); },
     run: (code) => runUserJS(code),
     reset: () => { state = clone(DEFAULTS); syncControls(); commit(); },
     applyPreset,

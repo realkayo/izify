@@ -1,4 +1,4 @@
-/* @izify-plugin {"id":"ad-block","name":"Izify Adblock","description":"Filtro de anúncios da página, slots, player e diagnóstico do Spotify Desktop.","author":"Izify","version":"2.3.1"} */
+/* @izify-plugin {"id":"ad-block","name":"Izify Adblock","description":"Blocks ads in pages, ad slots and the player, with diagnostics.","author":"Izify","version":"2.3.1"} */
 izify.registerPlugin({ id: "ad-block", start(api) {
   'use strict';
   if (window.__izifyAds && typeof window.__izifyAds.destroy === 'function') {

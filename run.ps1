@@ -30,7 +30,7 @@ $SpotifyPath = $installation.Path
 # An already-open Store client must not be injected or stopped, even if it exposes CDP.
 $openProcesses = @(Get-Process -Name Spotify -ErrorAction SilentlyContinue)
 if ($openProcesses | Where-Object { try { $_.Path -match '(?i)[\\/]WindowsApps[\\/]' } catch { $false } }) {
-    throw 'Microsoft Store nao suportada. Feche essa versao e abra o Spotify Desktop: https://download.scdn.co/SpotifySetup.exe'
+    throw 'The Microsoft Store version is not supported. Uninstall it and install: https://download.scdn.co/SpotifySetup.exe'
 }
 $target = Get-SpotifyTarget
 if (-not $target) {

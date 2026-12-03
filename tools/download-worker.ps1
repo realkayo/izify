@@ -117,7 +117,7 @@ try {
         'inspect' {
             $url = Assert-VideoUrl $Data.url
             $metadata = (Invoke-Downloader @('--dump-single-json','--skip-download','--',$url)) | ConvertFrom-Json
-            if ($metadata.is_live) { throw 'Transmissoes ao vivo nao sao suportadas.' }
+            if ($metadata.is_live) { throw 'Live streams are not supported.' }
             $audio = @($metadata.formats | Where-Object { $_.acodec -and $_.acodec -ne 'none' -and $_.vcodec -eq 'none' })
             @{ title = $metadata.title; artist = $metadata.uploader; url = $url;
                audioFormats = @(@('m4a','webm') | Where-Object { $audio.ext -contains $_ });
@@ -126,10 +126,10 @@ try {
         'download' {
             $url = Assert-VideoUrl $Data.url
             $format = [string]$Data.format
-            if ($format -notin @('m4a','webm','mp4')) { throw 'Escolha M4A, WebM ou MP4 original. A versao leve nao converte para MP3.' }
+            if ($format -notin @('m4a','webm','mp4')) { throw 'Pick original M4A, WebM or MP4. The small helper does not convert to MP3.' }
             $folder = [string]$Data.folder
             if (-not $folder) { $folder = $defaultFolder }
-            if (-not [IO.Path]::IsPathRooted($folder) -or $folder.StartsWith('\\')) { throw 'Informe uma pasta local com caminho completo.' }
+            if (-not [IO.Path]::IsPathRooted($folder) -or $folder.StartsWith('\\')) { throw 'Enter a local folder with its full path.' }
             $folder = [IO.Path]::GetFullPath($folder)
             [void][IO.Directory]::CreateDirectory($folder)
             $arguments = @('--no-progress','--fixup','never','--windows-filenames','--no-overwrites','--print','after_move:filepath',
@@ -141,7 +141,7 @@ try {
             }
             $output = Invoke-Downloader ($arguments + @('--',$url)) 600
             $file = ($output.Trim() -split "`r?`n")[-1]
-            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw 'O downloader nao confirmou o arquivo final.' }
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw 'The downloader did not confirm the final file.' }
             @{ file = $file }
         }
     }

@@ -36,8 +36,8 @@
     }
     apply();
     const api=Object.freeze({getState:()=>({mode}),setMode(value){
-      if(closed)throw new Error('Izify encerrado.');
-      if(!['normal','light'].includes(value))throw new Error('Modo de desempenho inválido.');
+      if(closed)throw new Error('Izify was shut down.');
+      if(!['normal','light'].includes(value))throw new Error('Invalid performance mode.');
       if(mode===value)return;mode=value;storage.write('izify:performance:v1',{mode});apply();onChange?.();
     }});
     return {api,destroy(){closed=true;stopMedia();style.remove();delete document.documentElement.dataset.izifyLight;if(M.isLightMode===light)delete M.isLightMode;}};

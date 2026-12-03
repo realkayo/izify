@@ -28,12 +28,12 @@
           const frame=viewport.parentElement,layer=document.createElement('div');layer.className='izify-lyrics-scene';layer.setAttribute('aria-hidden','true');
           frame.dataset.izifyLyricsFrame='';viewport.dataset.izifyLyricsViewport='';frame.prepend(layer);
           const tools=document.createElement('div');tools.className='izify-gaara-tools';
-          const focus=document.createElement('button');focus.type='button';focus.className='izify-gaara-focus';focus.title='Destacar somente o verso que está tocando';
+          const focus=document.createElement('button');focus.type='button';focus.className='izify-gaara-focus';focus.title='Highlight only the line being sung';
           focus.addEventListener('click',()=>setPreference('decor.gaaraFocus',!getState().decor.gaaraFocus));tools.append(focus);frame.append(tools);
           scene={frame,viewport,layer,tools,focus,sources:new Set()};scenes.set(viewport,scene);
         }
         const focused=getState()?.decor.gaaraFocus===true;scene.focus.setAttribute('aria-pressed',String(focused));
-        const label=focused?'Sair do foco':'Foco nas letras';if(scene.focus.textContent!==label)scene.focus.textContent=label;
+        const label=focused?'Exit focus':'Focus lyrics';if(scene.focus.textContent!==label)scene.focus.textContent=label;
         for(const source of scene.sources)if(!sources.has(source))delete source.dataset.izifyLyricsScene;
         for(const source of sources)source.dataset.izifyLyricsScene='';scene.sources=sources;
       }

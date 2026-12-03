@@ -11,10 +11,10 @@ try {
     if (-not (Test-Path -LiteralPath $helper)) { throw 'Uninstaller not found in this Izify install.' }
     . ([scriptblock]::Create([IO.File]::ReadAllText($helper, [Text.Encoding]::UTF8)))
     Uninstall-Izify -Root $Destination -NoPath:$NoPath -NoDetach:$NoDetach -DeferCmdRemoval:$DeferCmdRemoval
-    Write-Host '[OK] Izify desinstalado. Atalhos restaurados e inicio automatico removido.'
+    Write-Host '[OK] Izify removed. Shortcuts restored and auto-start turned off.'
 } catch {
     $failure = $_
     Write-Host ('[ERRO] ' + $failure.Exception.Message) -ForegroundColor Red
-    if (-not $NoPauseOnError) { try { [void](Read-Host 'A janela permanecera aberta ate voce pressionar Enter') } catch {} }
+    if (-not $NoPauseOnError) { try { [void](Read-Host 'Press Enter to close this window') } catch {} }
     throw $failure
 }

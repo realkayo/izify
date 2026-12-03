@@ -6,7 +6,7 @@ function Get-IzifyOwnedFile {
     while ($check -and $check.StartsWith($Root, [StringComparison]::OrdinalIgnoreCase)) {
         if (Test-Path -LiteralPath $check) {
             $item = Get-Item -LiteralPath $check -Force
-            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Links de arquivos/pastas nao sao removidos pelo desinstalador.' }
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'The uninstaller does not remove file or folder links.' }
         }
         if ($check -ieq $Root) { break }
         $check = [IO.Path]::GetDirectoryName($check)
@@ -38,17 +38,17 @@ function Disconnect-IzifyFromSpotify {
         foreach ($target in $targets | Where-Object { $_.type -eq 'page' -and $_.url -like 'https://xpui.app.spotify.com/*' -and $_.webSocketDebuggerUrl -like 'ws://127.0.0.1:9222/devtools/page/*' }) {
             Invoke-IzifyExpression $target.webSocketDebuggerUrl '(async()=>{if(window.__izify?.destroy)await window.__izify.destroy();delete window.__spotifyJsRunner;return true;})()' | Out-Null
         }
-    } catch { Write-Warning 'Nao foi possivel limpar o renderer atual. Feche e abra o Spotify para concluir a remocao visual.' }
+    } catch { Write-Warning 'Could not clean the running Spotify window. Restart Spotify to finish removing the look.' }
 }
 
 function Uninstall-Izify {
     param([Parameter(Mandatory)][string]$Root, [switch]$NoPath, [switch]$NoDetach, [switch]$DeferCmdRemoval,
         [string]$StartupDirectory = [Environment]::GetFolderPath('Startup'))
     $Root = [IO.Path]::GetFullPath($Root).TrimEnd('\')
-    if ($Root -ieq [IO.Path]::GetPathRoot($Root).TrimEnd('\')) { throw 'A raiz de uma unidade nao pode ser desinstalada.' }
-    if (Test-Path -LiteralPath (Join-Path $Root 'install.ps1')) { throw 'Esta pasta e o projeto, nao uma instalacao. Os arquivos do projeto foram preservados.' }
+    if ($Root -ieq [IO.Path]::GetPathRoot($Root).TrimEnd('\')) { throw 'A drive root cannot be uninstalled.' }
+    if (Test-Path -LiteralPath (Join-Path $Root 'install.ps1')) { throw 'This folder is the project, not an install. Project files were left alone.' }
     $receiptPath = Get-IzifyOwnedFile $Root 'izify-install.json'
-    if (-not (Test-Path -LiteralPath $receiptPath)) { throw 'Instalacao sem registro de propriedade. Atualize o Izify antes de desinstalar.' }
+    if (-not (Test-Path -LiteralPath $receiptPath)) { throw 'This install has no ownership record. Update Izify before uninstalling.' }
     $receipt = [IO.File]::ReadAllText($receiptPath) | ConvertFrom-Json
     if ($receipt.product -ne 'Izify' -or $receipt.root.TrimEnd('\') -ine $Root -or $receipt.version -ne 1) { throw 'Registro de instalacao invalido.' }
     $files = @($receipt.files | ForEach-Object { Get-IzifyOwnedFile $Root $_ })

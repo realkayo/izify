@@ -218,7 +218,7 @@ function Invoke-IzifyMonitor {
                     }
                     if ($spotifyKind -ne 'desktop') {
                         if (-not $notified) {
-                            Write-IzifyMonitorStatus -Root $Root -State 'unsupported' -Message 'Microsoft Store nao suportada. Baixe o Spotify Desktop: https://download.scdn.co/SpotifySetup.exe' -Kind $spotifyKind
+                            Write-IzifyMonitorStatus -Root $Root -State 'unsupported' -Message 'The Microsoft Store version is not supported. Install: https://download.scdn.co/SpotifySetup.exe' -Kind $spotifyKind
                             $notified = $true
                         }
                     } else {
@@ -227,7 +227,7 @@ function Invoke-IzifyMonitor {
                         if ($action -eq 'Report') {
                             # Missing CDP is not permission to terminate an interactive application.
                             $notified = $true
-                            $message = 'Spotify aberto sem depuracao. Izify aguardando; Spotify preservado. Feche o app pelo menu e abra pelo atalho Spotify criado pelo Izify.'
+                            $message = 'Spotify is open without debugging. Izify is waiting and left Spotify alone. Quit Spotify from its menu and open it from the Spotify shortcut.'
                             Write-IzifyMonitorStatus -Root $Root -State 'waiting-for-debugger' -Message $message -Kind $spotifyKind
                         } elseif ($action -eq 'Attach' -and [DateTime]::UtcNow -ge $retryAfter) {
                             $seenAt = [DateTime]::UtcNow
@@ -242,7 +242,7 @@ function Invoke-IzifyMonitor {
                             if (-not $present) {
                                 Invoke-IzifyExpression $target.webSocketDebuggerUrl $bundle | Out-Null
                                 $loadedTarget = $target.id
-                                Write-IzifyMonitorStatus -Root $Root -State 'loaded' -Message 'Izify carregado. Nenhuma alteracao na reproducao.' -Kind $spotifyKind
+                                Write-IzifyMonitorStatus -Root $Root -State 'loaded' -Message 'Izify loaded. Playback untouched.' -Kind $spotifyKind
                             }
                             $notified = $false
                             $failures = 0
@@ -258,7 +258,7 @@ function Invoke-IzifyMonitor {
                 $message = $_.Exception.Message
                 if ($message -ne $lastFailure) {
                     $lastFailure = $message
-                    Write-IzifyMonitorStatus -Root $Root -State 'load-error' -Message ('Falha ao carregar Izify; Spotify preservado. ' + $message) -Kind $spotifyKind
+                    Write-IzifyMonitorStatus -Root $Root -State 'load-error' -Message ('Izify failed to load; Spotify left running. ' + $message) -Kind $spotifyKind
                 }
             }
             Start-Sleep -Seconds 2

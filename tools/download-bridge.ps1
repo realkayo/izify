@@ -22,7 +22,7 @@ function Invoke-IzifyDownloadPump {
         if ($request.id -in $batch.cancelled) { continue }
         if ($request.id -notmatch '^[a-f0-9-]{36}$' -or $request.operation -notin @('status','setup','search','inspect','download')) { continue }
         if ($script:IzifyDownloadJobs.Count -ge 1) {
-            Invoke-IzifyExpression $Endpoint ("window.__izifyDownloadBridge?.reply('$($request.id)',{ok:false,error:'Aguarde a operação atual.'})") | Out-Null
+            Invoke-IzifyExpression $Endpoint ("window.__izifyDownloadBridge?.reply('$($request.id)',{ok:false,error:'Wait for the current task.'})") | Out-Null
             continue
         }
         $job = Start-Job -ArgumentList $Root, $request.operation, $request.data -ScriptBlock {

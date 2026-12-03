@@ -21,17 +21,17 @@
       areas:{...baseAreas,...options.areas},bg:{...baseBg,g1:accent,g2:bg,...options.bg},style:{...baseStyle,...options.style},decor:{...baseDecor,...options.decor}};
   }
   M.themePresets = {
-    spotify:preset('Spotify','Visual original, sem alterações.','#1ed760','#000000','#121212','#1f1f1f','#ffffff','#b3b3b3'),
-    izify:preset('Izify','Lavanda, vidro e espaço para respirar.','#b59aff','#090612','#171025','#241a38','#f7f2ff','#b8a9cf',{bg:{gradient:true,g1:'#39204e',g2:'#090612',panelOpacity:94,dim:12},style:{surfaceRadius:16,cardRound:12,borders:true}}),
-    kuromi:preset('Kuromi','Preto, Kuromi e detalhes rosa e lilás.','#cfa6ff','#000000','#09090d','#141218','#fff1ff','#c1b4cd',{areas:{player:'#000000',topbar:'#000000'},bg:{gradient:false,pattern:'kuromi',patternOpacity:54,dim:0,brightness:150,panelOpacity:51,glass:10,gAngle:0},style:{surfaceRadius:18,cardRound:14,coverRound:12,albumTint:false,borders:true,shadows:true},decor:{icon:'kuromi',wallpaper:'kuromi',progressHandle:'kuromi'}}),
-    oceano:preset('Oceano','Azul profundo e brilho suave.','#56d7ef','#041016','#0b202b','#14313f','#edfcff','#9fc4d2',{bg:{gradient:true,g1:'#123e4b',g2:'#041016',dim:10,panelOpacity:95},style:{surfaceRadius:14,cardRound:12}}),
-    sunset:preset('Sunset','Pêssego, terracota e tons quentes.','#ffb383','#1a0d11','#29171c','#3a242a','#fff4e9','#d8b3a9',{bg:{gradient:true,g1:'#502833',g2:'#1a0d11',dim:10,panelOpacity:95},style:{surfaceRadius:14,cardRound:12}}),
-    gaara:preset('Gaara','Selo 愛, dunas e as noites de Sunagakure.','#e9b86c','#140f0d','#211915','#30231c','#fff1db','#cbb39b',{areas:{player:'#140f0d',topbar:'#140f0d'},bg:{dim:20,panelOpacity:94,glass:0},style:{surfaceRadius:8,cardRound:6,coverRound:4,buttonRound:8,albumTint:false,borders:true,shadows:false},decor:{icon:'gaara',wallpaper:'gaara',progressHandle:'gaara'}}),
-    rosa:preset('Rosa','Rosa delicado sobre ameixa.','#ff9fce','#160a13','#261323','#392039','#fff3fa','#d1aec8',{bg:{gradient:true,g1:'#4d2544',g2:'#160a13',dim:12,panelOpacity:95},style:{surfaceRadius:18,cardRound:14,coverRound:12}}),
-    amoled:preset('AMOLED','Preto real, detalhes discretos.','#b9a6ff','#000000','#000000','#0b0b0e','#ffffff','#a3a0ad',{style:{surfaceRadius:10,albumTint:false}}),
-    claro:preset('Claro','Superfícies claras e texto com contraste.','#6b4cc4','#e9e6ef','#faf8fd','#ffffff','#241d31','#625a70',{areas:{player:'#f4f0fa'},style:{surfaceRadius:14,cardRound:12,albumTint:false,borders:true}}),
-    nord:preset('Névoa','Cinzas azulados e acento gelo.','#a6cee3','#18212c','#232f3d','#304052','#f0f5fc','#b0bed0',{style:{surfaceRadius:12,cardRound:10,albumTint:false,borders:true}}),
-    cafe:preset('Café','Creme, chocolate e leitura confortável.','#ddb993','#17120f','#251e18','#352a22','#f8efdf','#bca895',{style:{surfaceRadius:12,cardRound:10,albumTint:false}}),
+    spotify:preset('Spotify','The original look, unchanged.','#1ed760','#000000','#121212','#1f1f1f','#ffffff','#b3b3b3'),
+    izify:preset('Izify','Lavender, glass and room to breathe.','#b59aff','#090612','#171025','#241a38','#f7f2ff','#b8a9cf',{bg:{gradient:true,g1:'#39204e',g2:'#090612',panelOpacity:94,dim:12},style:{surfaceRadius:16,cardRound:12,borders:true}}),
+    kuromi:preset('Kuromi','Black, Kuromi and pink and lilac details.','#cfa6ff','#000000','#09090d','#141218','#fff1ff','#c1b4cd',{areas:{player:'#000000',topbar:'#000000'},bg:{gradient:false,pattern:'kuromi',patternOpacity:54,dim:0,brightness:150,panelOpacity:51,glass:10,gAngle:0},style:{surfaceRadius:18,cardRound:14,coverRound:12,albumTint:false,borders:true,shadows:true},decor:{icon:'kuromi',wallpaper:'kuromi',progressHandle:'kuromi'}}),
+    oceano:preset('Ocean','Deep blue with a soft glow.','#56d7ef','#041016','#0b202b','#14313f','#edfcff','#9fc4d2',{bg:{gradient:true,g1:'#123e4b',g2:'#041016',dim:10,panelOpacity:95},style:{surfaceRadius:14,cardRound:12}}),
+    sunset:preset('Sunset','Peach, terracotta and warm tones.','#ffb383','#1a0d11','#29171c','#3a242a','#fff4e9','#d8b3a9',{bg:{gradient:true,g1:'#502833',g2:'#1a0d11',dim:10,panelOpacity:95},style:{surfaceRadius:14,cardRound:12}}),
+    gaara:preset('Gaara','The 愛 seal, dunes and Sunagakure nights.','#e9b86c','#140f0d','#211915','#30231c','#fff1db','#cbb39b',{areas:{player:'#140f0d',topbar:'#140f0d'},bg:{dim:20,panelOpacity:94,glass:0},style:{surfaceRadius:8,cardRound:6,coverRound:4,buttonRound:8,albumTint:false,borders:true,shadows:false},decor:{icon:'gaara',wallpaper:'gaara',progressHandle:'gaara'}}),
+    rosa:preset('Pink','Soft pink over plum.','#ff9fce','#160a13','#261323','#392039','#fff3fa','#d1aec8',{bg:{gradient:true,g1:'#4d2544',g2:'#160a13',dim:12,panelOpacity:95},style:{surfaceRadius:18,cardRound:14,coverRound:12}}),
+    amoled:preset('AMOLED','True black, subtle details.','#b9a6ff','#000000','#000000','#0b0b0e','#ffffff','#a3a0ad',{style:{surfaceRadius:10,albumTint:false}}),
+    claro:preset('Light','Light surfaces and high-contrast text.','#6b4cc4','#e9e6ef','#faf8fd','#ffffff','#241d31','#625a70',{areas:{player:'#f4f0fa'},style:{surfaceRadius:14,cardRound:12,albumTint:false,borders:true}}),
+    nord:preset('Mist','Blue-grays with an icy accent.','#a6cee3','#18212c','#232f3d','#304052','#f0f5fc','#b0bed0',{style:{surfaceRadius:12,cardRound:10,albumTint:false,borders:true}}),
+    cafe:preset('Coffee','Cream, chocolate and easy reading.','#ddb993','#17120f','#251e18','#352a22','#f8efdf','#bca895',{style:{surfaceRadius:12,cardRound:10,albumTint:false}}),
   };
   M.themeDefaults = {colors:copy(M.themePresets.spotify.colors),areas:copy(baseAreas),bg:copy(baseBg),style:copy(baseStyle),decor:copy(baseDecor)};
   M.themeColorKeys = Object.keys(M.themeDefaults.colors);
@@ -167,7 +167,7 @@
       else continue;
       const scheme=schemes[current] ||= {colors:{},areas:{}};const [group,key]=fields[entry[1].toLowerCase()];scheme[group][key]=value;
     }
-    if(!Object.keys(schemes).length)throw new Error('Nenhuma paleta com cores hex ou RGB encontrada no color.ini.');
+    if(!Object.keys(schemes).length)throw new Error('No palette with hex or RGB colors found in color.ini.');
     return schemes;
   };
   function pattern(kind,color) {

@@ -3,15 +3,15 @@
   const HEADER = /\/\*\s*@izify-plugin\s+(\{[\s\S]*?\})\s*\*\//;
   M.pluginManifest = source => {
     const match = HEADER.exec(source);
-    if (!match) throw new Error('Falta o cabeçalho @izify-plugin. Veja plugins/example.js.');
+    if (!match) throw new Error('Missing the @izify-plugin header. See plugins/example.js.');
     const meta = JSON.parse(match[1]);
-    if (!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(meta.id || '') || ['constructor', 'prototype', '__proto__'].includes(meta.id)) throw new Error('ID de plugin inválido.');
+    if (!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(meta.id || '') || ['constructor', 'prototype', '__proto__'].includes(meta.id)) throw new Error('Invalid plugin ID.');
     for (const key of ['name', 'description', 'author', 'version']) {
       if (typeof meta[key] !== 'string' || !meta[key].trim() || meta[key].length > 500) {
-        throw new Error(`O plugin precisa de ${key} válido.`);
+        throw new Error(`The plugin needs a valid ${key}.`);
       }
     }
-    if (!/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(meta.version)) throw new Error('Versão deve seguir 1.0.0.');
+    if (!/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(meta.version)) throw new Error('Version must look like 1.0.0.');
     return Object.fromEntries(['id', 'name', 'description', 'author', 'version'].map(k => [k, meta[k]]));
   };
   M.createPlugins = ({ logs, storage, changed, getIzify }) => {
@@ -90,7 +90,7 @@
     async function stop(record) {
       record.phase = 'stopping'; notify();
       try { if (record.stop) await record.stop(); }
-      catch (e) { logs.write(record.meta.id, 'error', 'Desativação:', e); }
+      catch (e) { logs.write(record.meta.id, 'error', 'Stop failed:', e); }
       finally {
         await record.context?.cleanup(); record.context = null; record.stop = null;
         record.phase = 'disabled'; notify();
@@ -103,28 +103,28 @@
       try {
         let definition;
         const facade = Object.freeze({ registerPlugin(value) {
-          if (definition) throw new Error('Registre apenas um plugin por arquivo.');
+          if (definition) throw new Error('Register only one plugin per file.');
           definition = value;
         } });
         const logger = ctx.api.log;
         const scopedConsole = { log: logger, info: logger.info, warn: logger.warn, error: logger.error,
           debug: logger.debug, table: logger.debug, trace: logger.debug };
         new Function('izify', 'console', '"use strict";\n' + record.source + '\n')(facade, scopedConsole);
-        if (!definition || typeof definition.start !== 'function') throw new Error('Registre um plugin com start(api).');
-        if (definition.id !== record.meta.id) throw new Error('ID registrado difere do cabeçalho.');
+        if (!definition || typeof definition.start !== 'function') throw new Error('Register a plugin with start(api).');
+        if (definition.id !== record.meta.id) throw new Error('Registered ID does not match the header.');
         const cleanup = await definition.start(ctx.api);
         record.stop = typeof cleanup === 'function' ? cleanup : definition.stop?.bind(definition);
-        record.phase = 'active'; logs.write(record.meta.id, 'ok', 'Plugin ativado.');
+        record.phase = 'active'; logs.write(record.meta.id, 'ok', 'Plugin on.');
       } catch (e) {
         await ctx.cleanup(); record.context = null; record.phase = 'error'; record.error = e.message;
-        logs.write(record.meta.id, 'error', 'Falha ao iniciar:', e);
+        logs.write(record.meta.id, 'error', 'Failed to start:', e);
       }
       notify();
     }
     const manager = {
       list: () => [...records.values()].sort((a, b) => Number(b.builtin) - Number(a.builtin)).map(r => ({ ...r.meta, builtin: r.builtin, phase: r.phase, error: r.error })),
       async install(source, { builtin = false, filename = '', restore = false } = {}) {
-        if (disposed) throw new Error('Izify encerrado.');
+        if (disposed) throw new Error('Izify was shut down.');
         const meta = M.pluginManifest(source);
         return serial(meta.id, async () => {
           const existing = records.get(meta.id);
@@ -145,7 +145,7 @@
         return serial(id, async () => {
           const r = records.get(id); if (!r || disposed) return;
           preferences[id] = { enabled: !!enabled, removed: false }; persist();
-          if (enabled) await start(r); else { await stop(r); logs.write(id, 'info', 'Plugin desativado.'); }
+          if (enabled) await start(r); else { await stop(r); logs.write(id, 'info', 'Plugin off.'); }
         });
       },
       remove(id) {
@@ -153,7 +153,7 @@
           const r = records.get(id); if (!r) return;
           await storage.remove('plugin:' + id);
           await stop(r); records.delete(id); preferences[id] = { enabled: false, removed: true }; persist();
-          logs.write(id, 'info', 'Plugin excluído.'); notify();
+          logs.write(id, 'info', 'Plugin deleted.'); notify();
         });
       },
       async restoreBuiltin(source) {
@@ -166,10 +166,10 @@
             if (disposed) break;
             if (item.id.startsWith('plugin:')) {
               try { await manager.install(item.source, { restore: true, filename: item.filename }); }
-              catch (e) { logs.write('plugins', 'error', 'Arquivo salvo inválido:', item.id, e); }
+              catch (e) { logs.write('plugins', 'error', 'Invalid saved file:', item.id, e); }
             }
           }
-        } catch (e) { logs.write('plugins', 'error', 'Plugins locais indisponíveis:', e); }
+        } catch (e) { logs.write('plugins', 'error', 'Local plugins unavailable:', e); }
       },
       async destroy() {
         disposed = true;

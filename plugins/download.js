@@ -1,11 +1,11 @@
-/* @izify-plugin {"id":"download","name":"Izify Download","description":"Baixa áudio e vídeo no formato original com um componente local leve, sem conversão.","author":"Izify","version":"1.2.0"} */
+/* @izify-plugin {"id":"download","name":"Izify Download","description":"Downloads audio and video in the original format with a small local helper, no conversion.","author":"Izify","version":"1.2.0"} */
 /* Download icon: Lucide / Feather, ISC + MIT. See assets/icons/LICENSE. */
 izify.registerPlugin({ id: 'download', start(api) {
   'use strict';
   const icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m2-5 5 5 5-5"/></svg>';
   const button = document.createElement('button');
   button.id = 'izify-download-btn'; button.type = 'button'; button.innerHTML = icon;
-  button.title = 'Baixar música'; button.setAttribute('aria-label', 'Baixar música');
+  button.title = 'Download song'; button.setAttribute('aria-label', 'Download song');
   button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-expanded', 'false');
   api.style('#izify-download-btn{display:inline-flex;flex:none;align-items:center;justify-content:center;width:32px;height:32px;margin:0 4px;border:0;border-radius:50%;background:none;color:#b3b3b3;cursor:pointer;-webkit-app-region:no-drag}#izify-download-btn:hover{color:#fff;background:#ffffff14}#izify-download-btn:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}#izify-download-btn svg{width:18px;height:18px}');
   let host, root, overlay, busy = false, source = null, ready = false, session = 0;
@@ -27,21 +27,21 @@ izify.registerPlugin({ id: 'download', start(api) {
     if (widget && button.parentElement !== widget) widget.append(button);
     if (!widget && button.isConnected) button.remove();
     const current = track();
-    button.title = current.title ? `Baixar ${current.title}` : 'Baixar música';
+    button.title = current.title ? `Baixar ${current.title}` : 'Download song';
     if (host && !host.hidden && !busy && trackKey(current) !== lastTrack) {
       lastTrack = trackKey(current);
-      root.querySelector('#track').textContent = current.title || 'Nenhuma música em reprodução';
+      root.querySelector('#track').textContent = current.title || 'Nothing playing';
       root.querySelector('#artist').textContent = current.artist;
       root.querySelector('#query').value = [current.artist, current.title].filter(Boolean).join(' ');
       resetSource();
-      if (ready && current.title) work('Identificando a fonte da música atual…', () => automaticSource(current));
-      else status('Nenhuma música disponível para identificar.');
+      if (ready && current.title) work('Finding the source of the current song…', () => automaticSource(current));
+      else status('No song to identify.');
     }
   }
   const $ = selector => root.querySelector(selector);
   function status(text) { $('#status').textContent = text; }
   function resetSource() {
-    source = null; $('#results').replaceChildren(); $('#source').textContent = 'Nenhuma fonte selecionada';
+    source = null; $('#results').replaceChildren(); $('#source').textContent = 'No source selected';
     $('#format option[value="mp4"]').disabled = true;
     if ($('#format').value === 'mp4') $('#format').value = 'm4a';
     update();
@@ -54,7 +54,7 @@ izify.registerPlugin({ id: 'download', start(api) {
     if (source && !formats.includes($('#format').value)) $('#format').value = formats[0] || '';
     $('#download').disabled = busy || !ready || !source || !$('#format').value;
     $('#cancel').hidden = !busy;
-    $('#download').textContent = busy ? 'Aguarde…' : 'Baixar arquivo';
+    $('#download').textContent = busy ? 'Please wait…' : 'Download file';
     overlay.setAttribute('aria-busy', String(busy));
   }
   async function work(message, fn) {
@@ -66,18 +66,18 @@ izify.registerPlugin({ id: 'download', start(api) {
   }
   const request = (operation, data) => {
     const bridge = window.__izifyDownloadBridge;
-    if (!bridge) throw new Error('Atualize o Izify para usar o componente local de download.');
+    if (!bridge) throw new Error('Update Izify to use the local download helper.');
     return bridge.request(operation, data, operationController?.signal || api.signal);
   };
   async function inspect(url, identity = lastTrack) {
-    source = null; $('#source').textContent = 'Verificando fonte…';
+    source = null; $('#source').textContent = 'Checking source…';
     $('#format').value = $('#format').value === 'mp4' ? 'm4a' : $('#format').value;
     const selected = await request('inspect', { url });
     if (dead || trackKey(track()) !== identity) return;
-    if (!selected.audioFormats?.length && !selected.video) throw new Error('Esta fonte exige conversão. Escolha outra versão para baixar no formato original.');
+    if (!selected.audioFormats?.length && !selected.video) throw new Error('This source needs conversion. Pick another version to get the original format.');
     source = selected; $('#source').textContent = `${selected.title} · ${selected.artist || 'YouTube'}`;
     sources.set(identity, selected);
-    status(selected.video ? 'Fonte pronta. Vídeo original disponível, sem conversão.' : 'Áudio original pronto. Esta fonte não oferece vídeo com som em um único arquivo.');
+    status(selected.video ? 'Source ready. Original video available, no conversion.' : 'Original audio ready. This source has no single video file with sound.');
   }
   async function findSources(query, identity = lastTrack) {
     resetSource();
@@ -88,25 +88,25 @@ izify.registerPlugin({ id: 'download', start(api) {
       const item = document.createElement('button'); item.className = 'result'; item.dataset.action = 'source';
       const title = document.createElement('strong'), meta = document.createElement('small');
       title.textContent = entry.title; meta.textContent = entry.artist || 'YouTube';
-      item.append(title, meta); item.onclick = () => work('Verificando áudio e vídeo…', () => inspect(entry.url, identity));
+      item.append(title, meta); item.onclick = () => work('Checking audio and video…', () => inspect(entry.url, identity));
       $('#results').append(item);
     }
     if (!results.entries.length) {
       $('#alternate').open = true;
-      status('Nenhuma fonte encontrada. Tente outro nome ou cole um link.');
+      status('No sources found. Try another name or paste a link.');
       return;
     }
-    status('Verificando a fonte encontrada…');
+    status('Checking the source found…');
     await inspect(results.entries[0].url, identity);
   }
   async function automaticSource(current) {
-    if (!current.title) { status('Nenhuma música em reprodução. Você pode informar uma fonte.'); $('#alternate').open = true; return; }
+    if (!current.title) { status('Nothing is playing. You can enter a source.'); $('#alternate').open = true; return; }
     const cached = sources.get(trackKey(current));
     if (cached) {
       source = cached; $('#source').textContent = `${cached.title} · ${cached.artist || 'YouTube'}`;
-      status('Fonte pronta para baixar.'); return;
+      status('Source ready to download.'); return;
     }
-    status('Encontrando uma fonte para a música atual…');
+    status('Finding a source for the current song…');
     await findSources([current.artist, current.title].filter(Boolean).join(' '), trackKey(current));
   }
   function close() {
@@ -131,15 +131,15 @@ izify.registerPlugin({ id: 'download', start(api) {
       #source{margin-top:10px;color:#c4b5fd}#status{margin:16px 0;min-height:34px;font-size:13px;color:#c4b5fd;overflow-wrap:anywhere}.btns{justify-content:flex-end}button:disabled{opacity:.5;cursor:default;transform:none}input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
       @media(max-width:380px){.search{flex-wrap:wrap}.modal{padding:18px}}
     </style><div id="layer"><div class="overlay show" role="dialog" aria-modal="true" aria-labelledby="download-title"><div class="modal">
-      <div class="heading"><span>${icon}<h1 id="download-title">Baixar com Izify</h1></span><button class="x" id="close" aria-label="Fechar">✕</button></div>
+      <div class="heading"><span>${icon}<h1 id="download-title">Download with Izify</h1></span><button class="x" id="close" aria-label="Fechar">✕</button></div>
       <div class="track"><strong id="track"></strong><span class="hint" id="artist"></span></div>
-      <p class="hint">A faixa atual é identificada automaticamente. Confira abaixo a fonte do YouTube que será baixada.</p>
-      <p class="hint" id="source">Identificando fonte…</p>
-      <details id="alternate"><summary>Trocar fonte</summary><label class="field" for="query">Outra versão ou link do vídeo</label><div class="search"><input class="input" id="query" maxlength="300" placeholder="Nome e artista ou https://youtube.com/…"><button class="btn ghost sm" id="search" data-action>Buscar</button></div>
-      <div id="results" aria-label="Fontes encontradas"></div></details>
-      <label class="field" for="format">Formato original</label><select id="format"><option value="m4a">Áudio · M4A</option><option value="webm">Áudio · WebM</option><option value="mp4" disabled>Vídeo · MP4 com som</option></select>
-      <label class="field" for="folder">Salvar em</label><input class="input" id="folder" placeholder="Pasta de Downloads do Windows">
-      <p id="status" role="status" aria-live="polite"></p><div class="btns"><button class="btn ghost sm" id="cancel" hidden>Cancelar</button><button class="btn ghost sm" id="setup">Instalar versão leve</button><button class="btn primary sm" id="download" disabled>Baixar arquivo</button></div>
+      <p class="hint">The current track is found automatically. Check the YouTube source below before downloading.</p>
+      <p class="hint" id="source">Finding source…</p>
+      <details id="alternate"><summary>Change source</summary><label class="field" for="query">Another version or video link</label><div class="search"><input class="input" id="query" maxlength="300" placeholder="Title and artist, or https://youtube.com/…"><button class="btn ghost sm" id="search" data-action>Search</button></div>
+      <div id="results" aria-label="Sources found"></div></details>
+      <label class="field" for="format">Original format</label><select id="format"><option value="m4a">Audio · M4A</option><option value="webm">Audio · WebM</option><option value="mp4" disabled>Video · MP4 with sound</option></select>
+      <label class="field" for="folder">Save to</label><input class="input" id="folder" placeholder="Windows Downloads folder">
+      <p id="status" role="status" aria-live="polite"></p><div class="btns"><button class="btn ghost sm" id="cancel" hidden>Cancel</button><button class="btn ghost sm" id="setup">Install small helper</button><button class="btn primary sm" id="download" disabled>Download file</button></div>
     </div></div></div>`;
     overlay = $('.overlay'); document.body.append(host);
     $('#format').value = ['m4a','webm'].includes(saved.format) ? saved.format : 'm4a';
@@ -147,22 +147,22 @@ izify.registerPlugin({ id: 'download', start(api) {
     api.on($('#close'), 'click', close);
     api.on($('#cancel'), 'click', () => operationController?.abort());
     api.on(overlay, 'click', event => { if (event.target === overlay) close(); });
-    api.on($('#setup'), 'click', () => work('Instalando o componente leve: yt-dlp e QuickJS. O pacote anterior será substituído.', async () => {
+    api.on($('#setup'), 'click', () => work('Installing the small helper: yt-dlp and QuickJS. The previous package will be replaced.', async () => {
       const tools = await request('setup'); if (dead) return; ready = tools.ready;
       if (!$('#folder').value) $('#folder').value = tools.folder;
       await automaticSource(track());
     }));
-    const search = () => work('Buscando fontes…', async () => {
+    const search = () => work('Searching sources…', async () => {
       await findSources($('#query').value.trim());
     });
     api.on($('#search'), 'click', search);
     api.on($('#query'), 'keydown', event => { if (event.key === 'Enter') { event.preventDefault(); search(); } });
-    api.on($('#download'), 'click', () => work('Baixando o arquivo original… Você pode fechar este menu.', async () => {
+    api.on($('#download'), 'click', () => work('Downloading the original file… You can close this menu.', async () => {
       const format = $('#format').value, folder = $('#folder').value.trim();
       const result = await request('download', { url: source.url, format, folder });
       if (dead) return;
       try { localStorage.setItem('izify:download:v1', JSON.stringify({ format, folder })); } catch {}
-      status(`Salvo em: ${result.file}`); api.log.ok('Download concluído:', result.file);
+      status(`Salvo em: ${result.file}`); api.log.ok('Download finished:', result.file);
     }));
   }
   async function open() {
@@ -171,16 +171,16 @@ izify.registerPlugin({ id: 'download', start(api) {
     api.izify.close(); lastFocus = document.activeElement; host.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     const current = track(); if (!busy) lastTrack = trackKey(current);
-    $('#track').textContent = current.title || 'Nenhuma música em reprodução'; $('#artist').textContent = current.artist;
+    $('#track').textContent = current.title || 'Nothing playing'; $('#artist').textContent = current.artist;
     if (!busy) { $('#query').value = [current.artist, current.title].filter(Boolean).join(' '); resetSource(); $('#alternate').open = false; }
     $('#close').focus();
     if (busy) return;
     const opening = ++session;
-    await work('Conectando ao componente local…', async () => {
+    await work('Connecting to the local helper…', async () => {
       const tools = await request('status'); if (dead || opening !== session) return;
       ready = tools.ready; if (!$('#folder').value) $('#folder').value = tools.folder;
       if (ready) await automaticSource(current);
-      else status('Instale a versão leve uma vez. Ela substitui FFmpeg e Deno e baixa o formato original.');
+      else status('Install the small helper once. It replaces FFmpeg and Deno and downloads the original format.');
     });
   }
   api.on(button, 'click', open);

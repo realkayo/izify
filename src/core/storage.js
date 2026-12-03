@@ -16,17 +16,17 @@
         const tx = db.transaction('files', mode);
         const request = operation(tx.objectStore('files'));
         tx.oncomplete = () => resolve(request.result);
-        tx.onerror = tx.onabort = () => reject(tx.error || new Error('Falha ao gravar arquivos.'));
+        tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not write files.'));
       });
     };
     return {
       read(key, fallback) {
         try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
-        catch (e) { log.warn('Preferência inválida:', key, e.message); return fallback; }
+        catch (e) { log.warn('Invalid setting:', key, e.message); return fallback; }
       },
       write(key, value) {
         try { localStorage.setItem(key, JSON.stringify(value)); return true; }
-        catch (e) { log.error('Não foi possível salvar:', key, e.message); return false; }
+        catch (e) { log.error('Could not save:', key, e.message); return false; }
       },
       all: () => run('readonly', store => store.getAll()),
       get: id => run('readonly', store => store.get(id)),
