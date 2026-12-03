@@ -13,7 +13,7 @@
 
 # izify
 
-**Themes and plugins for Spotify on Windows.**
+**Spotify with no ads and no interruptions, plus themes, for Windows.**
 One PowerShell command to install. Keeps working when Spotify updates.
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-ffa8d1?style=flat-square)
@@ -67,7 +67,7 @@ notification bell (circled in the screenshot above). The panel opens on the righ
 | **Themes** | Izify, Kuromi, Gaara, Ocean, Sunset, Pink, AMOLED, Light, Mist and Coffee, plus the stock Spotify look |
 | **Colors and style** | Change colors, the background and the look of the app yourself |
 | **Lyrics** | Bigger, focused lyrics view with theme markers |
-| **Adblock** | Built-in plugin that hides ads in the app |
+| **No ads** | Built-in Adblock: no audio ads, no banners, no breaks between songs |
 | **Plugins** | Turn plugins on and off, or load your own |
 
 Your settings are saved on your PC only.
