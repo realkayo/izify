@@ -21,25 +21,28 @@ internal static class IzifyLauncher
         return result.ToString();
     }
 
+    internal static ProcessStartInfo PowerShell(string root, string script, string options)
+    {
+        return new ProcessStartInfo {
+            FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell\\v1.0\\powershell.exe"),
+            Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " + Quote(Path.Combine(root, script)) + options,
+            WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden
+        };
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
         string root = AppDomain.CurrentDomain.BaseDirectory;
         try
         {
-            bool monitor = args.Length == 1 && args[0] == "--monitor";
-            string script = Path.Combine(root, monitor ? "run.ps1" : "launch.ps1");
-            var arguments = new StringBuilder("-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ");
-            arguments.Append(Quote(script));
-            if (monitor) arguments.Append(" -Monitor");
-            else foreach (string argument in args) { arguments.Append(' '); arguments.Append(Quote(argument)); }
-            Process child = Process.Start(new ProcessStartInfo {
-                FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell\\v1.0\\powershell.exe"),
-                Arguments = arguments.ToString(), WorkingDirectory = root,
-                UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden
-            });
-            if (!monitor && child != null)
+            if (args.Length == 1 && args[0] == "--monitor") return IdleMonitor.Run(root);
+            string script = Path.Combine(root, "launch.ps1");
+            var arguments = new StringBuilder();
+            foreach (string argument in args) { arguments.Append(' '); arguments.Append(Quote(argument)); }
+            using (Process child = Process.Start(PowerShell(root, "launch.ps1", arguments.ToString())))
             {
+                if (child == null) return 1;
                 child.WaitForExit();
                 if (child.ExitCode != 0)
                 {

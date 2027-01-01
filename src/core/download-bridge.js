@@ -6,6 +6,8 @@
   window.__izifyDownloadBridge = {
     instance,
     get connected() { return Date.now() - heartbeat < 8000; },
+    // The lightweight monitor checks for work without taking it from the worker.
+    heartbeat() { heartbeat = Date.now(); return !!(queue.length || cancelled.length); },
     drain() { heartbeat = Date.now(); return { instance, requests: queue.splice(0), cancelled: cancelled.splice(0) }; },
     reply(id, result) { const resolve = pending.get(id); if (resolve) { pending.delete(id); resolve(result); } },
     request(operation, data = {}, signal) {

@@ -31,6 +31,43 @@ function Save-Shot([string]$Name, [string]$Selector) {
     [IO.File]::WriteAllBytes($dest, [Convert]::FromBase64String($shot.data))
 }
 Save-Shot 'welcome'
+# Exercise the compiled monitor's real WebSocket loop against this disposable page.
+# Only the test assembly uses the fixture's random loopback port and origin.
+$idleSource=[IO.File]::ReadAllText((Join-Path $root 'tools/idle.cs'))
+$origin=([uri]$target.url).GetLeftPart([UriPartial]::Authority)
+$idleSource=$idleSource.Replace('https://xpui.app.spotify.com',$origin).Replace('127.0.0.1:9222',("127.0.0.1:"+$Port))
+$idleSource=$idleSource.Replace('internal static class IdleMonitor','public static class IdleMonitor').Replace('private static void WaitForWork','public static void WaitForWork')
+# Exercise the maintenance branch on a short fixture heartbeat.
+$idleSource=$idleSource.Replace('tick++ % 15', 'tick++ % 1')
+$idleSource+=[Environment]::NewLine + 'public static class IzifyLauncher { public static System.Diagnostics.ProcessStartInfo PowerShell(string r,string f,string o){throw new System.Exception();} }'
+$idleSource=$idleSource.Replace('internal sealed class MemoryWatch','public sealed class MemoryWatch').Replace('internal MemoryWatch()', 'public MemoryWatch()').Replace('internal bool Observe','public bool Observe')
+Add-Type -TypeDefinition $idleSource -ReferencedAssemblies 'System.dll','System.Web.Extensions.dll'
+$watch=[IdleMonitor+MemoryWatch]::new()
+if ($watch.Observe(800MB,40) -or $watch.Observe(1100MB,40) -or !$watch.Observe(1100MB,40)) {throw 'Expected sustained growth only.'}
+if ($watch.Observe(800MB,40) -or !$watch.Observe(800MB,85)) {throw 'Memory pressure did not reset or trigger.'}
+if ($watch.Observe(200MB,40) -or $watch.Observe(290MB,40) -or $watch.Observe(290MB,40)) {throw 'Growth below minimum threshold.'}
+$handoff=@('IZIFY_IDLE',$endpoint,[datetime]::UtcNow.AddSeconds(3).Ticks,'current','2.5.0','',0) -join '|'
+Eval-Test 'window.probeCount=0;window.savedHeartbeat=window.__izifyDownloadBridge.heartbeat;window.__izifyDownloadBridge.heartbeat=()=>{window.probeCount++;return window.savedHeartbeat()}' | Out-Null
+Eval-Test "Object.defineProperty(document,'hidden',{value:true,configurable:true});window.savedMaintain=window.__izifyMaintain;window.__izifyMaintain=flag=>window.maintained=typeof flag" | Out-Null
+[IdleMonitor]::WaitForWork($root,$handoff)
+if (-not (Eval-Test "delete document.hidden;window.__izifyMaintain=window.savedMaintain;window.maintained==='boolean'")) {throw 'No hidden maintenance call.'}
+if (-not (Eval-Test 'window.probeCount>=2 && window.__izifyDownloadBridge.connected')) {throw 'Native heartbeat failed.'}
+Eval-Test 'window.__izifyDownloadBridge.heartbeat=window.savedHeartbeat;window.queuedTest=window.__izifyDownloadBridge.request("status");true' | Out-Null
+$handoff=@('IZIFY_IDLE',$endpoint,[datetime]::UtcNow.AddSeconds(6).Ticks,'current','2.5.0','',0) -join '|'
+$wait=[Diagnostics.Stopwatch]::StartNew()
+[IdleMonitor]::WaitForWork($root,$handoff)
+if ($wait.Elapsed.TotalSeconds -ge 5 -or -not (Eval-Test '(()=>{const b=window.__izifyDownloadBridge,q=b.drain();if(q.requests.length!==1)return false;b.reply(q.requests[0].id,{ok:true,data:true});return window.queuedTest})()')) {throw 'Native monitor lost a queued request.'}
+Eval-Test "if(document.querySelector('#izify-host').shadowRoot.querySelector('.panel'))throw Error('Settings loaded before first open'); window.__izifyUpdates.poll('available','9.0.0','installed');if(document.querySelector('#izify-host').shadowRoot.querySelector('.update-notice').hidden)throw Error('Missing startup update');window.__izifyUpdates.poll('current','','installed')" | Out-Null
+# Capture the regular menu before the tests unlock developer tools or add a test plugin.
+Eval-Test "document.querySelector('#izify-host').shadowRoot.querySelector('#ok').click();izify.applyPreset('kuromi');izify.open('cores')" | Out-Null
+Start-Sleep -Milliseconds 350
+Save-Shot 'panel-kuromi' '.panel'
+Eval-Test "izify.open('plugins')" | Out-Null
+Save-Shot 'panel-plugins' '.panel'
+Eval-Test "izify.applyPreset('gaara');izify.open('estilo')" | Out-Null
+Save-Shot 'panel-gaara' '.panel'
+Eval-Test ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'memory.js'))) | ConvertTo-Json -Compress | Write-Host
+Eval-Test "izify.applyPreset('spotify');izify.close();izify.welcome()" | Out-Null
 $checks = @'
 (async()=>{
   const assert=(v,m)=>{if(!v)throw new Error(m)},wait=()=>new Promise(r=>setTimeout(r,170));
@@ -263,6 +300,8 @@ if (-not (Eval-Test "getComputedStyle(document.querySelector('.fixtureQuickPlay 
 Invoke-IzifyCdp $endpoint 'CSS.forcePseudoState' @{nodeId=$quick.nodeId;forcedPseudoClasses=@()} -Connection $session | Out-Null
 if (-not (Eval-Test "getComputedStyle(document.querySelector('.fixtureQuickPlay svg')).visibility==='hidden' && getComputedStyle(document.querySelector('.fixtureQuickPlay')).backgroundColor==='rgba(0, 0, 0, 0)'")) { throw 'Play circle must disappear with glyph when hover ends' }
 if ($NativeCss) {
+    # Full stylesheet adaptation now requires explicitly selecting a theme.
+    Eval-Test "izify.applyPreset('izify')" | Out-Null
     $nativeJson = ConvertTo-Json -InputObject $NativeCss -Compress
     $nativeExpression = '(async()=>{const native=document.createElement("style");native.textContent=' + $nativeJson + ';document.head.append(native);await new Promise(resolve=>setTimeout(resolve,650));const status=izify.themeStatus();native.remove();await new Promise(resolve=>setTimeout(resolve,200));if(status.adaptedRules<100)throw new Error("Native Spotify CSS adaptation failed");return {nativeSpotifyCSS:true,adaptedRules:status.adaptedRules,sheets:status.sheets};})()'
     Eval-Test $nativeExpression | ConvertTo-Json -Compress | Write-Host

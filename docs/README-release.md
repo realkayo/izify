@@ -34,6 +34,29 @@ do Spotify, a configuração de atalhos e a inicialização automática.
 O pacote não inclui contas, preferências ou backups de quem o publicou.
 O launcher é compilado no seu PC com o .NET do Windows.
 
+## Marcadores e desempenho
+
+Em **Style → Player**, ajuste os marcadores de tempo, letras e volume separadamente.
+Com o tema Spotify, trocar o marcador mantém as cores, fontes e dimensões originais.
+O marcador de letras acompanha a linha ativa nas letras sincronizadas.
+
+As otimizações funcionam no modo normal. O painel carrega na primeira abertura e as
+decorações das letras se sincronizam quando a janela volta a ficar visível.
+Use o atalho configurado pelo Izify para que o monitor se conecte ao abrir o Spotify.
+
+O monitor em C# mantém a conexão local enquanto não há tarefas.
+O PowerShell encerra após a inicialização e volta para atualizações, tarefas pendentes
+e recargas do Spotify. Se a conexão nativa falhar repetidamente, o monitor volta ao
+modo PowerShell.
+
+Na versão 2.5.3, o Izify descarta os controles do menu após três minutos fechado.
+Com o Spotify oculto, esse prazo pode cair para 30 segundos se o consumo de memória
+crescer de forma persistente ou o Windows estiver com pouca RAM disponível.
+O Izify conserva a aba, os rascunhos e o histórico de desfazer. Também solta as
+referências a letras e decorações removidas. Isso funciona no modo normal, sem
+recarregar o Spotify, limpar o cache ou desligar efeitos. Se já tinha o monitor
+em C# da 2.5.2, execute o instalador atualizado para substituir o executável.
+
 ## Atualizar o Izify
 
 Para receber avisos, instale a versão 2.5.0 ou posterior. Com o Spotify aberto,

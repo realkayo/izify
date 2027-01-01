@@ -30,6 +30,7 @@
 
   const DEFAULTS = {
     preset: 'spotify',
+    nativeCss: false,
     colors: colorsOf('spotify'),
     areas: { ...M.themeDefaults.areas },
     bg: { ...M.themeDefaults.bg },
@@ -70,9 +71,24 @@
   }
 
   /* ------------------------------ STATE ---------------------------------- */
+  function readSettings(value) {
+    const next = merge(clone(DEFAULTS),value || {});
+    // 2.5.0 promoted even a single slider edit to a full "custom" theme.
+    // Recover the native base for that palette, including linked accent edits.
+    if (value && value.nativeCss === undefined) {
+      const nativePalette = Object.keys(DEFAULTS.colors).every(k =>
+        ['accent','button','selection'].includes(k) || next.colors?.[k] === DEFAULTS.colors[k]);
+      if (next.preset === 'custom' && nativePalette) {
+        next.preset = 'spotify';
+        next.nativeCss = !!next.css;
+      }
+      if (next.preset === 'spotify' && next.decor?.volumeHandle === 'match') next.decor.volumeHandle = 'none';
+    }
+    return next;
+  }
   let state;
-  try { state = merge(clone(DEFAULTS), JSON.parse(localStorage.getItem(CFG.storageKey) || localStorage.getItem('izify:config:v1')) || {}); }
-  catch (e) { state = clone(DEFAULTS); }
+  try { state = readSettings(JSON.parse(localStorage.getItem(CFG.storageKey) || localStorage.getItem('izify:config:v1'))); }
+  catch { state = clone(DEFAULTS); }
   function migratePreferences() {
     M.normalizeTheme(state);
     if (typeof state.css !== 'string') state.css = '';
@@ -87,7 +103,7 @@
 
   const get = (p) => p.split('.').reduce((o, k) => (o ? o[k] : undefined), state);
   const set = (p, v) => {
-    if(state.preset==='spotify' && /^(?:colors|areas|bg|style|decor)(?:\.|$)|^css$/.test(p))state.preset='custom';
+    if (p === 'css' && state.preset === 'spotify') state.nativeCss = !!v;
     if(p==='colors.accent')for(const key of ['button','selection'])if(state.colors[key]===state.colors.accent)state.colors[key]=v;
     const ks=p.split('.'),last=ks.pop();ks.reduce((o,k)=>o[k],state)[last]=v;
     if(p==='decor.gaaraAtmosphere')M.applyGaaraAtmosphere?.(state,v);
@@ -121,7 +137,7 @@
     themeEngine ||= M.createPersonalization({getState:()=>state,selectPreset:applyPreset,setPreference:(path,value)=>window.izify.set(path,value),reset:()=>window.izify.reset(),getButton:()=>btn,defaultIcon:()=>svg(I.palette),onError:error=>log.warn(error)});
     themeEngine.apply(state);
     if (host) {
-      if(state.preset==='spotify'){host.style.removeProperty('--iz-accent');host.style.removeProperty('--iz-on-accent');}
+      if(state.preset==='spotify' && state.colors.accent===DEFAULTS.colors.accent){host.style.removeProperty('--iz-accent');host.style.removeProperty('--iz-on-accent');}
       else{host.style.setProperty('--iz-accent',state.colors.accent);host.style.setProperty('--iz-on-accent',onColor(state.colors.accent));}
     }
   }
@@ -164,6 +180,7 @@
     shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = `<style>${UI_CSS}</style><div id="layer"></div>`;
     layer = shadow.getElementById('layer');
+    updates = M.createUpdates({layer,version:CFG.version,save,toast});
     document.body.appendChild(host);
     applyTheme();
   }
@@ -245,7 +262,7 @@
   };
   function artworkButtons() {
     return Object.entries(artwork).map(([id,[label,a,b]]) => {
-      const fill = b ? `linear-gradient(145deg,${a},${b})` : a || `url("${M.characterAsset(id,'wallpaper')}")`;
+      const fill = b ? `linear-gradient(145deg,${a},${b})` : 'none';
       return `<button data-art="${id}"><i style='background-image:${a && !b ? 'none' : fill}'></i>${label}</button>`;
     }).join('');
   }
@@ -263,16 +280,34 @@
 
   // Appearance history keeps large image strings shared and coalesces slider drags.
   const undo = [], redo = [];
+  const positions = Object.create(null);
+  let importedSchemes = {}, menuState = null, panelTimer, closedAt = 0;
+  const panelIdleMs = 180000;
   let lastEdit = '', editTime = 0;
   function snapshot() {
     const {colors,areas,bg,decor,style,preset,css} = state;
-    return {preset,css,colors:{...colors},areas:{...areas},bg:{...bg},decor:{...decor},style:{...style}};
+    return {preset,css,nativeCss:state.nativeCss,colors:{...colors},areas:{...areas},bg:{...bg},decor:{...decor},style:{...style}};
   }
   function checkpoint(key = '') {
     const now = performance.now();
     if (!key || key !== lastEdit || now - editTime > 650) {
       undo.push(snapshot());
       if (undo.length > 20) undo.shift();
+      // Slider edits share one image. Limit the cost of distinct uploads only.
+      const images = new Set();
+      let bytes = 0;
+      for (let i=undo.length-1;i>=0;i--) {
+        const item = undo[i];
+        for (const image of [item.bg.image,item.decor.markerImage,item.decor.lyricsImage]) {
+          if (!image || images.has(image)) continue;
+          images.add(image);
+          bytes += image.length;
+        }
+        if (bytes > 6*1024*1024 && i < undo.length-1) {
+          undo.splice(0,i+1);
+          break;
+        }
+      }
     }
     lastEdit = key; editTime = now;
     redo.length = 0;
@@ -313,7 +348,6 @@
   <div class="body">
     <section data-tab="cores" class="on">
       <div class="section-title"><h2>Themes</h2><button class="link" id="profilesJump">My profiles</button></div>
-      <div class="theme-preview" id="themePreview" aria-label="Theme color preview"><div class="preview-cover" aria-hidden="true">♫</div><div class="preview-track"><strong>Your Spotify, your way</strong><span id="themeCaption">Spotify</span><div class="preview-progress"><i></i></div></div><span class="preview-play" aria-hidden="true">▶</span></div>
       <div class="presets">${presetsHtml}</div>
       <p class="hint">Each theme sets colors, background and shape. Tweak anything below and save it as a profile.</p>
       <div class="acts"><button class="btn ghost sm" id="themeImport">Import color.ini</button><input id="themeFile" type="file" accept=".ini" hidden><select id="themeScheme" aria-label="Imported palette" hidden></select></div>
@@ -461,7 +495,7 @@
       const label = input.closest('.row')?.querySelector('label');
       if (label && !input.hasAttribute('aria-label')) input.setAttribute('aria-label',label.textContent);
     }
-    updates = M.createUpdates({panel,layer,version:CFG.version,save,toast});
+    updates.attach(panel);
     syncMarkers = M.createMarkerPicker(panel,{change,toast});
     q('#performanceMode').checked = performanceControl.api.getState().mode === 'light';
     q('#performanceMode').onchange = e => performanceControl.api.setMode(e.target.checked ? 'light' : 'normal');
@@ -478,7 +512,8 @@
     q('#profName').onkeydown = e => { if (e.key === 'Enter') q('#profSave').click(); };
     q('#playerReset').onclick = () => {
       const base = PRESETS[state.preset] || DEFAULTS;
-      change({'decor.progressHandle':base.decor.progressHandle,'decor.volumeHandle':'match',
+      change({'decor.progressHandle':base.decor.progressHandle,'decor.volumeHandle':base.decor.volumeHandle,
+        'decor.lyricsMarker':'theme',
         'decor.markerSize':base.decor.markerSize,'style.progressHeight':base.style.progressHeight,
         'areas.progress':'','areas.volume':''});
     };
@@ -495,7 +530,7 @@
       change(values);
     });
 
-    const tabs = [...panel.querySelectorAll('.tab')], body = q('.body'), positions = {};
+    const tabs = [...panel.querySelectorAll('.tab')], body = q('.body');
     for (const tab of tabs) {
       const id = tab.dataset.t, page = q('[data-tab="' + id + '"]');
       page.id = 'page-' + id; tab.id = 'tab-' + id;
@@ -503,8 +538,15 @@
       page.setAttribute('role','tabpanel'); page.setAttribute('aria-labelledby',tab.id);
       tab.onclick = () => {
         if (tab.hidden || (id === 'dev' && !devUnlocked)) return;
+        if (id === 'fundo') {
+          for (const name of Object.keys(M.themeCharacters)) {
+            const preview = q('[data-art="' + name + '"] i');
+            if (preview && preview.style.backgroundImage === 'none')
+              preview.style.backgroundImage = 'url("' + M.characterAsset(name,'wallpaper') + '")';
+          }
+        }
         const prior = q('.tab.on');
-        positions[prior.dataset.t] = body.scrollTop;
+        if (!menuState) positions[prior.dataset.t] = body.scrollTop;
         for (const other of tabs) {
           const selected = other === tab;
           other.classList.toggle('on',selected);
@@ -544,7 +586,6 @@
       }
       if (!path.startsWith('js.')) checkpoint(path);
       set(path, v);
-      if (path.startsWith('colors.')) state.preset = 'custom';
       if (path === 'bg.gradient' && v) {
         state.bg.image = ''; state.decor.wallpaper = 'none';
         if (state.bg.panelOpacity === 100) state.bg.panelOpacity = 70;
@@ -566,7 +607,11 @@
     panel.querySelectorAll('.preset').forEach((b) => b.addEventListener('click', () => {
       applyPreset(b.dataset.preset);
     }));
-    let importedSchemes = {};
+    function showSchemes(){
+      const names=Object.keys(importedSchemes);
+      q('#themeScheme').replaceChildren(...names.map(name=>new Option(name,name)));
+      q('#themeScheme').hidden=!names.length;
+    }
     const useScheme = () => { const scheme=importedSchemes[q('#themeScheme').value];if(!scheme)return;checkpoint();Object.assign(state.colors,scheme.colors);Object.assign(state.areas,scheme.areas);state.preset='custom';syncControls();commit();toast('Palette applied. Adjust the shape in the Style tab.'); };
     q('#themeImport').addEventListener('click',()=>q('#themeFile').click());
     q('#themeFile').addEventListener('change',async e=>{
@@ -574,8 +619,7 @@
       try{
         if(file.size>128*1024)throw new Error('Pick a color.ini up to 128 KB.');
         importedSchemes=M.parseThemeINI(await file.text());
-        q('#themeScheme').replaceChildren(...Object.keys(importedSchemes).map(name=>{const option=document.createElement('option');option.value=name;option.textContent=name;return option;}));
-        q('#themeScheme').hidden=false;useScheme();
+        showSchemes();useScheme();
       }catch(error){toast(error.message);}finally{e.target.value='';}
     });
     q('#themeScheme').addEventListener('change',useScheme);
@@ -613,7 +657,7 @@
     q('#cfgImport').addEventListener('click', () => {
       try {
         const imported = JSON.parse(q('#cfgJson').value);
-        checkpoint(); state = merge(clone(DEFAULTS), imported); migratePreferences();
+        checkpoint(); state = readSettings(imported); migratePreferences();
         // segurança: JS importado nunca roda sozinho
         const hadJs = !!(state.js && state.js.code);
         state.js.autorun = false;
@@ -644,6 +688,16 @@
 
     extras = M.createPanelExtras({ panel, logs, plugins, storage, assets, toast, getState: () => state, setFont: font => change({'style.font':font}), isOpen: () => panelOpen });
     syncControls();
+    if (menuState) {
+      showSchemes();
+      q('#themeScheme').value = menuState.scheme;
+      q('#profName').value = menuState.profile;
+      q('#cfgJson').value = menuState.config;
+      if (menuState.jsResult) showJsOut(menuState.jsResult,menuState.jsKind);
+      q('[data-t="'+menuState.tab+'"]').click();
+      q('#fontList').scrollTop = menuState.fontScroll;
+      menuState = null;
+    }
   }
 
   function syncRange(input) {
@@ -680,14 +734,6 @@
     });
     shadow.querySelectorAll('.preset').forEach((n) => n.classList.toggle('on', n.dataset.preset === state.preset));
     extras?.syncFont();
-    const preview=shadow.querySelector('#themePreview');
-    if(preview){
-      preview.style.backgroundColor=state.colors.panel;preview.style.color=state.colors.text;preview.style.borderColor=state.colors.border;preview.style.borderRadius=state.style.surfaceRadius+'px';
-      preview.querySelector('.preview-cover').style.background=state.colors.card;preview.querySelector('.preview-cover').style.color=state.colors.accent;preview.querySelector('.preview-cover').style.borderRadius=state.style.coverRound+'px';
-      preview.querySelector('.preview-play').style.background=state.colors.button;preview.querySelector('.preview-play').style.color=onColor(state.colors.button);
-      preview.querySelector('.preview-progress i').style.background=state.areas.progress||state.colors.accent;
-      const caption=preview.querySelector('#themeCaption');caption.style.color=state.colors.subtext;caption.textContent=PRESETS[state.preset]?.name||'Your custom theme';
-    }
     const u = shadow.querySelector('#bgUrl');
     if (u && u !== active) u.value = state.bg.image.startsWith('data:') ? '' : state.bg.image;
     const st = shadow.querySelector('#bgState');
@@ -703,41 +749,77 @@
       'bg.panelOpacity':url && state.bg.panelOpacity === 100 ? 70 : state.bg.panelOpacity});
   }
 
-  function loadImageFile(file) {
-    const rd = new FileReader();
-    rd.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const k = Math.min(1, 1920 / Math.max(img.width, img.height));
-        const cv = document.createElement('canvas');
-        cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-        setBg(cv.toDataURL('image/jpeg', 0.85));
-      };
-      img.onerror = () => toast('Invalid image');
-      img.src = rd.result;
-    };
-    rd.readAsDataURL(file);
+  let uploadId=0;
+  async function loadImageFile(file) {
+    const id=++uploadId;
+    const img=new Image(), url=URL.createObjectURL(file);
+    const cv=document.createElement('canvas');
+    try {
+      img.src=url;
+      await img.decode();
+      if(dead||id!==uploadId)return;
+      const scale=Math.min(1,1920/Math.max(img.naturalWidth,img.naturalHeight));
+      cv.width=Math.max(1,Math.round(img.naturalWidth*scale));
+      cv.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      setBg(cv.toDataURL('image/jpeg',0.85));
+    } catch { if(!dead&&id===uploadId)toast('Invalid image'); }
+    finally { cv.width=cv.height=0; img.removeAttribute('src'); URL.revokeObjectURL(url); }
   }
 
   let devClicks = 0, devUnlocked = false;
   function applyPreset(id) {
     const preset=PRESETS[id];if(!preset)throw new Error('Tema desconhecido.');
     checkpoint();
-    const markerImage = state.decor.markerImage;
+    const {markerImage,lyricsImage} = state.decor;
     state.preset=id;
+    state.nativeCss = false;
     for(const key of ['colors','areas','bg','style','decor']) state[key]=clone(preset[key]);
     state.decor.markerImage = markerImage;
+    state.decor.lyricsImage = lyricsImage;
     syncControls();commit();
   }
+  // Keep the model and undo history. Discard only the closed panel and its
+  // listeners. A developer session can contain a paused log view, so leave it intact.
+  function releasePanel() {
+    if (dead || !panel || panelOpen || devUnlocked) return false;
+    const q = s=>panel.querySelector(s);
+    if ([...panel.querySelectorAll('input[type=file]')].some(input=>input.files.length)) return false;
+    const tab = q('.tab.on').dataset.t;
+    const result = q('#jsOut');
+    positions[tab] = q('.body').scrollTop;
+    menuState = {tab, profile:q('#profName').value, config:q('#cfgJson').value,
+      scheme:q('#themeScheme').value, fontScroll:q('#fontList').scrollTop,
+      jsResult:result.textContent, jsKind:result.classList.contains('err')?'err':'ok'};
+    clearTimeout(panelTimer);
+    updates.detach();
+    extras.destroy();
+    panel.remove();
+    panel = extras = syncMarkers = controls = outputs = null;
+    return true;
+  }
+  function maintainMemory(pressure=false) {
+    if (dead || !document.hidden) return;
+    themeEngine?.releaseDetached();
+    if (pressure && performance.now()-closedAt>=30000) releasePanel();
+  }
   function openPanel(page) {
-    if (page === 'dev' && !devUnlocked) return;
+    if (dead || (page === 'dev' && !devUnlocked)) return;
+    clearTimeout(panelTimer);
     if (!panel) buildPanel(); panelOpen = true; panel.classList.add('open'); updates?.place();
     if (btn) btn.dataset.open = 'true';
     if (typeof page === 'string') panel.querySelector('[data-t="' + page.replace(/[^a-z]/g, '') + '"]')?.click();
     extras?.renderLogs();
   }
-  function closePanel() { panelOpen = false; if (panel) panel.classList.remove('open'); updates?.place(); if (btn) btn.dataset.open = 'false'; }
+  function closePanel() {
+    if (!panelOpen) return;
+    panelOpen = false;
+    panel.classList.remove('open');
+    updates?.place();
+    if (btn) btn.dataset.open = 'false';
+    closedAt = performance.now();
+    panelTimer = setTimeout(releasePanel,panelIdleMs);
+  }
   function togglePanel() { panelOpen ? closePanel() : openPanel(); }
 
   /* ------------------------------ PERFIS --------------------------------- */
@@ -772,7 +854,7 @@
     if (!snap) return;
     checkpoint();
     const keepJs = state.js;
-    state = merge(clone(DEFAULTS), snap);
+    state = readSettings(snap);
     state.js = keepJs;
     syncControls(); commit(); toast('Profile "' + name + '" applied');
   }
@@ -787,6 +869,7 @@
   /* ------------------------------ JS PERSONALIZADO ----------------------- */
   function showJsOut(text, kind) {
     const o = shadow && shadow.querySelector('#jsOut');
+    if (!o && menuState) { menuState.jsResult=text; menuState.jsKind=kind; }
     if (!o) return;
     o.textContent = text;
     o.className = 'jsout' + (text ? ' show' : '') + (kind ? ' ' + kind : '');
@@ -835,7 +918,7 @@
     const right = document.querySelector('.main-topBar-topbarContentRight');
     let parent = null, before = null;
     if (user && user.parentElement) { parent = user.parentElement; before = user; }
-    else if (right) { parent = right; before = right.firstChild; }
+    else if (right) { parent = right; before = right.firstChild===btn ? btn.nextSibling : right.firstChild; }
 
     if (parent) {
       btn.classList.remove('iz-floating');
@@ -848,11 +931,25 @@
 
   let topbarTimer;
   function watchTopbar() {
-    observer = new MutationObserver(() => {
-      if(btn?.isConnected&&!btn.classList.contains('iz-floating'))return;
-      if(!topbarTimer)topbarTimer=setTimeout(()=>{topbarTimer=null;mountButton();},200);
+    observer ||= new MutationObserver(records => {
+      if (btn.isConnected && !btn.classList.contains('iz-floating')) {
+        // A reparented toolbar can stay connected while its ancestors change.
+        if (records.some(r=>[...r.removedNodes].some(n=>n.contains(btn)))) watchTopbar();
+        return;
+      }
+      if (!topbarTimer) topbarTimer=setTimeout(()=>{
+        topbarTimer=null;
+        if (!dead) { mountButton(); watchTopbar(); }
+      },200);
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.disconnect();
+    if (btn.classList.contains('iz-floating')) {
+      observer.observe(document.body,{childList:true,subtree:true});
+    } else {
+      // Only a change to an ancestor's direct children can detach our button.
+      for (let node=btn.parentElement;node;node=node.parentElement)
+        observer.observe(node,{childList:true});
+    }
   }
 
   function bindGlobalEvents() {
@@ -874,6 +971,8 @@
     cancelAnimationFrame(themeFrame);
     clearTimeout(themeTimer);
     clearTimeout(topbarTimer);
+    clearTimeout(panelTimer);
+    delete window.__izifyMaintain;
     performanceControl.destroy();
     themeEngine?.destroy();
     updates?.destroy();
@@ -914,7 +1013,6 @@
     if (dead) return;
 
     ensureHost();
-    buildPanel();
     mountButton();
     watchTopbar();
     bindGlobalEvents();
@@ -943,4 +1041,5 @@
     get state() { return clone(state); },
   };
   window.__izify = window.izify;
+  window.__izifyMaintain = maintainMemory;
 })();

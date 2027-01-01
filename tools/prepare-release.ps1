@@ -30,7 +30,7 @@ if($assignments[0].Right -isnot [Management.Automation.Language.CommandExpressio
 $runtime=@($assignments[0].Right.Expression.SafeGetValue())
 if(-not $runtime.Count -or @($runtime|Where-Object {$_ -isnot [string]}).Count){throw 'Invalid installer package list.'}
 $extras=@('install.ps1','instalar.bat','preparar-github.bat','tools/prepare-release.ps1','docs/README-release.md','docs/release.gitignore',
- 'tests/updates.ps1','tests/panel.js',
+ 'tests/updates.ps1','tests/panel.js','tests/memory.js',
  'tests/auto-start.ps1','tests/download.ps1','tests/fixture.html','tests/gaara-preview.js','tests/gaara.js',
  'tests/headless.ps1','tests/installer-fixture.ps1','tests/installer.ps1','tests/spotify-setup.ps1','tests/smoke.ps1','tests/uninstall.ps1','tests/release.ps1')
 $files=@(($runtime+$extras)|Sort-Object -Unique)

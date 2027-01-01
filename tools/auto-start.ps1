@@ -76,13 +76,14 @@ function Build-IzifyLauncher {
     $temporary = Join-Path $Root ('launcher-' + [Guid]::NewGuid().ToString('N') + '.exe')
     try {
         $source = Join-Path $Root 'tools/launcher.cs'
+        $idle = Join-Path $Root 'tools/idle.cs'
         if ($PSVersionTable.PSEdition -eq 'Core') {
             # PowerShell 7 Add-Type cannot emit a Windows GUI application.
             $compiler = Join-Path $env:SystemRoot 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
-            & $compiler /nologo /target:winexe "/out:$temporary" $source
+            & $compiler /nologo /target:winexe /reference:System.Web.Extensions.dll "/out:$temporary" $source $idle
             if ($LASTEXITCODE -ne 0) { throw 'Launcher compilation failed. Run instalar.bat in the extracted ZIP.' }
         } else {
-            Add-Type -Path $source -OutputAssembly $temporary -OutputType WindowsApplication
+            Add-Type -Path @($source,$idle) -ReferencedAssemblies 'System.dll','System.Web.Extensions.dll' -OutputAssembly $temporary -OutputType WindowsApplication
         }
         Move-Item -LiteralPath $temporary -Destination $output -Force
     } finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force } }
@@ -90,11 +91,25 @@ function Build-IzifyLauncher {
 
 function Start-IzifyMonitor {
     param([Parameter(Mandatory)][string]$Root)
+    # A second launch still opens Spotify, but doesn't need another PowerShell host.
+    $name = 'Local\Izify.Monitor.' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $existing = $null
+    if ([Threading.Mutex]::TryOpenExisting($name,[ref]$existing)) {
+        $existing.Dispose()
+        return
+    }
     Start-Process -FilePath (Join-Path $Root 'Izify.Launcher.exe') -ArgumentList '--monitor' -WindowStyle Hidden
 }
 
 function Stop-IzifyMonitor {
     param([Parameter(Mandatory)][string]$Root)
+    $launcher = Join-Path $Root 'Izify.Launcher.exe'
+    foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name='Izify.Launcher.exe'")) {
+        if ($process.ExecutablePath -ieq $launcher -and $process.CommandLine -match '\s--monitor\s*$') {
+            Stop-Process -Id $process.ProcessId -ErrorAction Stop
+            Wait-Process -Id $process.ProcessId -Timeout 5 -ErrorAction SilentlyContinue
+        }
+    }
     $runner = Join-Path ([IO.Path]::GetFullPath($Root)) 'run.ps1'
     $pattern = '-File\s+"' + [regex]::Escape($runner) + '"\s+-Monitor(?:\s|$)'
     foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'")) {
@@ -202,10 +217,37 @@ function Set-IzifySpotifyShortcuts {
     } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell) }
 }
 
+function Disconnect-IzifyMonitor {
+    if ($script:IzifyMonitorConnection) {
+        Close-IzifyCdp $script:IzifyMonitorConnection
+        $script:IzifyMonitorConnection = $null
+    }
+}
+
+function Resume-IzifyWorker($Updater, [string]$Handoff) {
+    # This state comes from the previous worker's stdout, never from Spotify.
+    # Validate the fields before using them in a renderer expression or URL.
+    $fields = $Handoff.Split('|')
+    if ($fields.Count -ne 7 -or $fields[0] -cne 'IZIFY_IDLE' -or
+        $fields[1] -cnotmatch '^ws://127\.0\.0\.1:9222/devtools/page/[a-zA-Z0-9_-]+$' -or
+        $fields[3] -cnotin @('current','offline','available','updated','failed') -or
+        ($fields[4] -and $fields[4] -cnotmatch '^\d{1,6}\.\d{1,6}\.\d{1,6}$') -or
+        ($fields[5] -and $fields[5] -cnotmatch '^[0-9a-f]{40}$') -or
+        ($fields[3] -eq 'available' -and (-not $fields[4] -or -not $fields[5]))) { return '' }
+    try {
+        $next = [datetime]::new([long]$fields[2],[DateTimeKind]::Utc)
+        $last = [datetime]::new([long]$fields[6],[DateTimeKind]::Utc)
+    } catch { return '' }
+    $Updater.NextCheck = $next; $Updater.LastCheck = $last
+    $Updater.Status = $fields[3]; $Updater.Latest = $fields[4]; $Updater.Commit = $fields[5]
+    return $fields[1]
+}
+
 function Invoke-IzifyMonitor {
-    param([Parameter(Mandatory)][string]$Root, [string]$MutexName)
+    param([Parameter(Mandatory)][string]$Root, [string]$MutexName, [switch]$Worker)
     $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     if (-not $MutexName) { $MutexName = 'Local\Izify.Monitor.' + $sid }
+    if ($Worker) { $MutexName += '.Worker' }
     $mutex = New-Object Threading.Mutex($false, $MutexName)
     $owned = $false
     try {
@@ -214,10 +256,29 @@ function Invoke-IzifyMonitor {
         $seenAt = $null; $notified = $false; $failures = 0; $lastFailure = ''; $retryAfter = [DateTime]::MinValue
         $bundle = ''; $signature = ''; $loadedTarget = ''; $spotifyKind = ''
         $nextSourceCheck = [DateTime]::MinValue
+        $nextDiscovery = [DateTime]::MinValue
+        $hasPump = [bool](Get-Command Invoke-IzifyDownloadPump -ErrorAction SilentlyContinue)
+        $resume = ''
+        if ($Worker -and $env:IZIFY_RESUME) {
+            $resume = Resume-IzifyWorker $script:IzifyUpdater $env:IZIFY_RESUME
+            $env:IZIFY_RESUME = $null
+        }
         while ($true) {
             try {
-                $processes = @(Get-Process -Name Spotify -ErrorAction SilentlyContinue)
+                # The live socket detects a closed renderer immediately on the next poll.
+                # Periodically revalidate the process and target even if the socket survives.
+                $discover = -not $script:IzifyMonitorConnection -or [DateTime]::UtcNow -ge $nextDiscovery
+                if ($discover) { $processes = @(Get-Process -Name Spotify -ErrorAction SilentlyContinue) }
                 if (-not $processes.Count) {
+                    Disconnect-IzifyMonitor
+                    if ($Worker) {
+                        # Let an approved update finish even if Spotify closed during the transfer.
+                        $u = $script:IzifyUpdater
+                        if ($u.Task -and $u.Phase -eq 'apply') { Step-IzifyUpdater $u '' }
+                        if ((-not $u.Task -or $u.Phase -ne 'apply') -and
+                            -not @($script:IzifyDownloadJobs.Values | Where-Object { $_.Job.State -in 'Running','NotStarted' }).Count) { return }
+                    }
+                    $bundle = ''; $signature = ''
                     $seenAt = $null; $notified = $false; $loadedTarget = ''; $spotifyKind = ''; $failures = 0; $retryAfter = [DateTime]::MinValue
                 } else {
                     if (-not $seenAt) {
@@ -231,7 +292,13 @@ function Invoke-IzifyMonitor {
                             $notified = $true
                         }
                     } else {
-                        $target = Get-SpotifyTarget
+                        if ($discover) {
+                            $target = Get-SpotifyTarget
+                            if (-not $target -or $target.webSocketDebuggerUrl -cne $script:IzifyMonitorConnection.Endpoint) {
+                                Disconnect-IzifyMonitor
+                            }
+                            $nextDiscovery = [DateTime]::UtcNow.AddSeconds(12)
+                        }
                         $action = Get-IzifyMonitorAction -Running $true -HasTarget ([bool]$target) -Elapsed (([DateTime]::UtcNow - $seenAt).TotalSeconds) -Notified $notified
                         if ($action -eq 'Report') {
                             # Missing CDP is not permission to terminate an interactive application.
@@ -240,7 +307,18 @@ function Invoke-IzifyMonitor {
                             Write-IzifyMonitorStatus -Root $Root -State 'waiting-for-debugger' -Message $message -Kind $spotifyKind
                         } elseif ($action -eq 'Attach' -and [DateTime]::UtcNow -ge $retryAfter) {
                             $seenAt = [DateTime]::UtcNow
+                            if (-not $script:IzifyMonitorConnection) {
+                                $script:IzifyMonitorConnection = Open-IzifyCdp $target.webSocketDebuggerUrl
+                            }
+                            $priorStatus = $script:IzifyUpdater.Status
                             $state = Get-IzifyPageState $target.webSocketDebuggerUrl
+                            $injected = $false
+                            if ($resume -and $resume -ceq $target.webSocketDebuggerUrl -and $state -eq 'loaded') {
+                                $loadedTarget = $target.id
+                                $nextSourceCheck = [datetime]::MaxValue
+                            }
+                            $resume = ''
+                            if ($state -eq 'detached') { Disconnect-IzifyMonitor; Start-Sleep -Seconds 2; continue }
                             if ($state -eq 'loading') { Start-Sleep -Milliseconds 500; continue }
                             if ($script:IzifyUpdater.Reload) {
                                 . (Join-Path $Root 'tools/bundle.ps1')
@@ -261,18 +339,38 @@ function Invoke-IzifyMonitor {
                             }
                             if ($loadedTarget -ne $target.id -or $state -ne 'loaded') {
                                 Invoke-IzifyExpression $target.webSocketDebuggerUrl $bundle | Out-Null
+                                $injected = $true
+                                # Encoding the embedded artwork creates large transient strings.
+                                # Collect only in this helper after injection, never in the polling loop.
+                                if (-not $Worker -and $bundle.Length -gt 1MB) { [GC]::Collect() }
                                 $loadedTarget = $target.id
                                 Write-IzifyMonitorStatus -Root $Root -State 'loaded' -Message 'Izify loaded. Playback untouched.' -Kind $spotifyKind
                             }
                             $notified = $false
                             $failures = 0
-                            if (Get-Command Invoke-IzifyDownloadPump -ErrorAction SilentlyContinue) {
+                            if ($hasPump) {
                                 Invoke-IzifyDownloadPump -Endpoint $target.webSocketDebuggerUrl -Root $Root
+                            }
+                            $u = $script:IzifyUpdater
+                            # Publish the terminal update status on the next poll before sleeping.
+                            if ($Worker -and -not $injected -and $priorStatus -eq $u.Status -and
+                                $state -eq 'loaded' -and -not $u.Task -and -not $u.Reload -and
+                                $u.NextCheck -gt [datetime]::UtcNow -and -not $script:IzifyDownloadJobs.Count) {
+                                [Console]::WriteLine((@('IZIFY_IDLE',$target.webSocketDebuggerUrl,$u.NextCheck.Ticks,
+                                    $u.Status,$u.Latest,$u.Commit,$u.LastCheck.Ticks) -join '|'))
+                                return
                             }
                         }
                     }
                 }
             } catch {
+                $lostRenderer = $script:IzifyMonitorConnection -and $script:IzifyMonitorConnection.Socket.State -ne 'Open'
+                Disconnect-IzifyMonitor
+                if ($lostRenderer) {
+                    $seenAt = $null; $loadedTarget = ''; $retryAfter = [DateTime]::MinValue
+                    Start-Sleep -Seconds 2
+                    continue
+                }
                 $failures++
                 $retryAfter = [DateTime]::UtcNow.AddSeconds([Math]::Min(60, 5 * $failures))
                 $message = $_.Exception.Message
@@ -283,5 +381,8 @@ function Invoke-IzifyMonitor {
             }
             Start-Sleep -Seconds 2
         }
-    } finally { if ($owned) { $mutex.ReleaseMutex() }; $mutex.Dispose() }
+    } finally {
+        if ($owned) { Disconnect-IzifyMonitor; $mutex.ReleaseMutex() }
+        $mutex.Dispose()
+    }
 }

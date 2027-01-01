@@ -10,12 +10,15 @@
   M.themeOnColor=ink;
   // Character assets share one lifecycle across presets, sliders, cover art and lyrics.
   M.themeCharacters={kuromi:{head:'kuromiHead',wallpaper:'kuromiWallpaper',cover:'kuromiLikedSongs'},gaara:{head:'gaaraHead',icon:'gaaraSeal',handle:'gaaraSeal',wallpaper:'gaaraWallpaper',cover:'gaaraLikedSongs'}};
-  M.themeCharacter=state=>state.preset==='spotify'?'':M.themeCharacters[state.preset]?state.preset:state.preset==='custom'&&M.themeCharacters[state.decor?.wallpaper]?state.decor.wallpaper:'';
+  M.themeCharacter = state => {
+    const id = state.preset === 'custom' ? state.decor.icon : state.preset;
+    return Object.hasOwn(M.themeCharacters,id) ? id : '';
+  };
   M.characterAsset=(id,kind)=>M.assetURL(M.themeCharacters[id]?.[kind]);
   const baseStyle = { font:'',letterSpacing:0,noAnim:false,surfaceRadius:8,cardRound:8,coverRound:4,buttonRound:24,rowHeight:56,gapSize:8,fontScale:100,progressHeight:4,albumTint:true,borders:false,shadows:false };
   const baseBg = {image:'',blur:0,dim:35,brightness:100,saturate:100,fit:'cover',position:'center',panelOpacity:100,glass:0,gradient:false,g1:'#1ed760',g2:'#121212',gAngle:160,pattern:'none',patternOpacity:20};
   const baseAreas = { sidebar:'',topbar:'',main:'',rightbar:'',player:'',progress:'',volume:'',menus:'',search:'' };
-  const baseDecor = {icon:'none',wallpaper:'none',progressHandle:'none',volumeHandle:'match',markerSize:26,markerImage:'',gaaraAtmosphere:'dusk',gaaraHome:true,gaaraSand:true,gaaraSeal:true,gaaraFocus:false};
+  const baseDecor = {icon:'none',wallpaper:'none',progressHandle:'none',volumeHandle:'none',lyricsMarker:'theme',lyricsImage:'',markerSize:26,markerImage:'',gaaraAtmosphere:'dusk',gaaraHome:true,gaaraSand:true,gaaraSeal:true,gaaraFocus:false};
   function preset(name,description,accent,bg,panel,card,text,subtext,options={}) {
     return {name,description,colors:{accent,bg,panel,card,text,subtext,border:blend(panel,text,.16),hover:blend(card,text,.1),selection:accent,button:accent,tooltip:card,scrollbar:blend(panel,text,.32),shadow:'#000000'},
       areas:{...baseAreas,...options.areas},bg:{...baseBg,g1:accent,g2:bg,...options.bg},style:{...baseStyle,...options.style},decor:{...baseDecor,...options.decor}};
@@ -23,10 +26,10 @@
   M.themePresets = {
     spotify:preset('Spotify','The original look, unchanged.','#1ed760','#000000','#121212','#1f1f1f','#ffffff','#b3b3b3'),
     izify:preset('Izify','Lavender, glass and room to breathe.','#b59aff','#090612','#171025','#241a38','#f7f2ff','#b8a9cf',{bg:{gradient:true,g1:'#39204e',g2:'#090612',panelOpacity:94,dim:12},style:{surfaceRadius:16,cardRound:12,borders:true}}),
-    kuromi:preset('Kuromi','Black, Kuromi and pink and lilac details.','#cfa6ff','#000000','#09090d','#141218','#fff1ff','#c1b4cd',{areas:{player:'#000000',topbar:'#000000'},bg:{gradient:false,pattern:'kuromi',patternOpacity:54,dim:0,brightness:150,panelOpacity:51,glass:10,gAngle:0},style:{surfaceRadius:18,cardRound:14,coverRound:12,albumTint:false,borders:true,shadows:true},decor:{icon:'kuromi',wallpaper:'kuromi',progressHandle:'kuromi'}}),
+    kuromi:preset('Kuromi','Black, Kuromi and pink and lilac details.','#cfa6ff','#000000','#09090d','#141218','#fff1ff','#c1b4cd',{areas:{player:'#000000',topbar:'#000000'},bg:{gradient:false,pattern:'kuromi',patternOpacity:54,dim:0,brightness:150,panelOpacity:51,glass:10,gAngle:0},style:{surfaceRadius:18,cardRound:14,coverRound:12,albumTint:false,borders:true,shadows:true},decor:{icon:'kuromi',wallpaper:'kuromi',progressHandle:'kuromi',volumeHandle:'match'}}),
     oceano:preset('Ocean','Deep blue with a soft glow.','#56d7ef','#041016','#0b202b','#14313f','#edfcff','#9fc4d2',{bg:{gradient:true,g1:'#123e4b',g2:'#041016',dim:10,panelOpacity:95},style:{surfaceRadius:14,cardRound:12}}),
     sunset:preset('Sunset','Peach, terracotta and warm tones.','#ffb383','#1a0d11','#29171c','#3a242a','#fff4e9','#d8b3a9',{bg:{gradient:true,g1:'#502833',g2:'#1a0d11',dim:10,panelOpacity:95},style:{surfaceRadius:14,cardRound:12}}),
-    gaara:preset('Gaara','The 愛 seal, dunes and Sunagakure nights.','#e9b86c','#140f0d','#211915','#30231c','#fff1db','#cbb39b',{areas:{player:'#140f0d',topbar:'#140f0d'},bg:{dim:20,panelOpacity:94,glass:0},style:{surfaceRadius:8,cardRound:6,coverRound:4,buttonRound:8,albumTint:false,borders:true,shadows:false},decor:{icon:'gaara',wallpaper:'gaara',progressHandle:'gaara',markerSize:28}}),
+    gaara:preset('Gaara','The 愛 seal, dunes and Sunagakure nights.','#e9b86c','#140f0d','#211915','#30231c','#fff1db','#cbb39b',{areas:{player:'#140f0d',topbar:'#140f0d'},bg:{dim:20,panelOpacity:94,glass:0},style:{surfaceRadius:8,cardRound:6,coverRound:4,buttonRound:8,albumTint:false,borders:true,shadows:false},decor:{icon:'gaara',wallpaper:'gaara',progressHandle:'gaara',volumeHandle:'match',markerSize:28}}),
     rosa:preset('Pink','Soft pink over plum.','#ff9fce','#160a13','#261323','#392039','#fff3fa','#d1aec8',{bg:{gradient:true,g1:'#4d2544',g2:'#160a13',dim:12,panelOpacity:95},style:{surfaceRadius:18,cardRound:14,coverRound:12}}),
     amoled:preset('AMOLED','True black, subtle details.','#b9a6ff','#000000','#000000','#0b0b0e','#ffffff','#a3a0ad',{style:{surfaceRadius:10,albumTint:false}}),
     claro:preset('Light','Light surfaces and high-contrast text.','#6b4cc4','#e9e6ef','#faf8fd','#ffffff','#241d31','#625a70',{areas:{player:'#f4f0fa'},style:{surfaceRadius:14,cardRound:12,albumTint:false,borders:true}}),
@@ -112,7 +115,6 @@
       [data-testid="play-button"], [data-testid="play-button"] .encore-bright-accent-set{border-radius:${st.buttonRound}px!important}
       ${bars('progress',a.progress)} ${bars('volume',a.volume)}
       :is(${S.progress},${S.volume}) .x-progressBar-fillColor{background-color:var(--izify-color-accent)!important;height:${st.progressHeight}px!important}
-      :is(${S.progress},${S.volume}) [data-testid="progress-bar"]{overflow:visible!important}
       ${M.markerCSS(state)}
       ${S.covers}{border-radius:${st.coverRound}px!important}
       ${S.rows}{min-height:${st.rowHeight}px!important;height:${st.rowHeight}px!important;border-radius:${Math.min(st.cardRound,8)}px!important}
@@ -143,12 +145,8 @@
       [data-izify-lyrics-scene],[data-izify-lyrics-scene] > div:first-child{background:none!important}
       .izify-lyrics-scene{position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;background-color:${c.bg};background-image:linear-gradient(90deg,${alpha(c.bg,.94)} 35%,${alpha(c.bg,.5)}),url(${JSON.stringify(wallpaper)});background-size:cover;background-position:right center;background-repeat:no-repeat}
       `:''}
-      [data-izify-lyrics-track]{position:relative!important}
-      [data-izify-lyrics-track] > [data-testid="lyrics-line"]{padding-inline-start:52px!important;transition:color .25s ease,text-shadow .25s ease!important}
+      [data-izify-lyrics-track] > [data-testid="lyrics-line"]{transition:color .25s ease,text-shadow .25s ease!important}
       [data-izify-lyric-active]{color:${c.accent}!important;text-shadow:0 0 24px ${alpha(c.accent,.25)}!important}
-      .izify-lyrics-marker{position:absolute;top:0;left:4px;object-fit:contain;pointer-events:none;user-select:none;z-index:2;filter:drop-shadow(0 2px 8px ${alpha(c.accent,.32)});transition:transform .38s cubic-bezier(.22,1,.36,1);will-change:transform}
-      .izify-lyrics-marker[hidden]{display:none!important}.izify-lyrics-marker[data-moving="false"]{transition:none}
-      @media(prefers-reduced-motion:reduce){.izify-lyrics-marker{transition:none!important}}
       `:''}
       ${M.buildGaaraCSS?.(state)||''}
       ${st.noAnim?'*,*::before,*::after{transition:none!important;animation:none!important}':''}`;
@@ -178,7 +176,7 @@
   }
   // Read native CSS and adapt color declarations, leaving dimensions, media queries and album art intact.
   // This also covers Spotify's hashed classes without shipping a version-specific class map.
-  function replaceColor(value,property,selector) {
+  function replaceColor(value,property,selector,keys) {
     if (/bright-accent-set|inverted-theme/.test(selector)) return value;
     return value.replace(/#[\da-f]{8}\b|#[\da-f]{6}\b|#[\da-f]{4}\b|#[\da-f]{3}\b|rgba?\(\s*[\d.,%\s]+\)|\b(?:black|white)\b/gi,token=>{
       let channels,opacity=1;
@@ -197,16 +195,16 @@
         else if(max>215&&opacity<1)key='selection';
         else key=max<5?'bg':max<25?'panel':max<48?'card':'hover';
       }
-      if(!key)return token;
+      if(!key || (keys && !keys.has(key)))return token;
       return opacity<1?`rgba(var(--izify-rgb-${key}),${opacity.toFixed(3)})`:`var(--izify-color-${key})`;
     });
   }
   const baseSelectors={...S};
-  M.createThemeEngine = ({onSelectorsChanged}={}) => {
+  M.createThemeEngine = ({onSelectorsChanged, keys=null}={}) => {
     Object.assign(S,baseSelectors);
-    const palette=document.createElement('style');palette.id='izify-palette';document.head.append(palette);
+    const palette=document.createElement('style');palette.id='izify-palette';if(!keys || keys.size)document.head.append(palette);
     const background=document.createElement('div');background.id='izify-background';background.setAttribute('aria-hidden','true');
-    background.style.cssText='position:fixed;inset:0;z-index:0;pointer-events:none;';document.body.prepend(background);
+    background.style.cssText='position:fixed;inset:0;z-index:0;pointer-events:none;';
     const seen=new WeakMap(),dirtySheets=new WeakSet();let stopped=false,timer=null,currentSheets=[];
     const stats={adaptedRules:0,inaccessibleSheets:0,sheets:0,refreshes:0,scans:0};
     const discovered=Object.fromEntries(Object.keys(S).map(name=>[name,new Set()]));
@@ -215,18 +213,20 @@
     function adaptRules(rules) {
       let output='';
       for(const rule of rules){
+        if(rule.selectorText&&keys&&!keys.size&&!/grid-(area|template-areas)\s*:/.test(rule.cssText))continue;
         if(rule.selectorText&&rule.style){
           const gridArea=rule.style.getPropertyValue('grid-area').split('/')[0].trim();
           const area=areaNames[gridArea]||(rule.style.getPropertyValue('grid-template-areas').includes('left-sidebar main-view')?'layout':null);
           if(area&&!discovered[area].has(rule.selectorText)){discovered[area].add(rule.selectorText);S[area]=[baseSelectors[area],...discovered[area]].join(',');selectorsChanged=true;}
+          if (keys && !keys.size) continue;
           // Cinema uses black gap masks on both nested frames. Variable shorthands
           // expose empty outline longhands in CSSOM, so the color pass cannot see them.
           // Removing only these decorative masks leaves keyboard focus outlines intact.
-          const cinemaMask=/cinema/.test(rule.style.cssText)&&/outline:\s*var\(--panel-gap(?:\s*,[^)]*)?\)/.test(rule.style.cssText);
+          const cinemaMask=!keys && /cinema/.test(rule.style.cssText)&&/outline:\s*var\(--panel-gap(?:\s*,[^)]*)?\)/.test(rule.style.cssText);
           let declarations=cinemaMask?'outline:none!important;':'';
           for(const property of rule.style){
             if(!/^(?:color|background(?:-color|-image)?|border(?:-.+)?|outline(?:-color)?|fill|stroke|box-shadow|text-shadow|--fg-color|--(?:background|text|essential|decorative)[\w-]*)$/.test(property))continue;
-            const value=rule.style.getPropertyValue(property),replacement=replaceColor(value,property,rule.selectorText);
+            const value=rule.style.getPropertyValue(property),replacement=replaceColor(value,property,rule.selectorText,keys);
             if(value!==replacement)declarations+=`${property}:${replacement}!important;`;
           }
           if(declarations){output+=`${rule.selectorText}{${declarations}}\n`;stats.adaptedRules++;}
@@ -268,14 +268,17 @@
     refresh();
     const patternLayer = document.createElement('div'), dimLayer = document.createElement('div');
     background.append(patternLayer,dimLayer);
+    const wallpaper = M.createWallpaper();
     let lastImage, lastGradient, lastPattern;
     return {
       apply(state){
-        const b=state.bg,builtin=M.isLightMode?.()?'':M.characterAsset(state.decor.wallpaper,'wallpaper'),imageURL=b.image||builtin,hasImage=!!imageURL;
+        const b=state.bg,imageURL=b.image||(M.isLightMode?.()?'':M.characterAsset(state.decor.wallpaper,'wallpaper')),hasImage=!!imageURL;
         background.hidden=!hasImage&&!b.gradient&&b.pattern==='none';
+        if (keys && background.hidden) background.remove();
+        else if (!background.isConnected) document.body.prepend(background);
         const gradient = b.gradient ? `linear-gradient(${b.gAngle}deg,${b.g1},${b.g2})` : 'none';
         if (imageURL !== lastImage || gradient !== lastGradient) {
-          background.style.backgroundImage = hasImage ? 'url('+JSON.stringify(imageURL)+')' : gradient;
+          wallpaper.set(background,imageURL,gradient);
           lastImage = imageURL;
           lastGradient = gradient;
         }
@@ -290,11 +293,10 @@
         }
         patternLayer.style.opacity = b.patternOpacity / 100;
         dimLayer.style.cssText = `position:absolute;inset:0;background:rgba(0,0,0,${b.dim/100});`;
-        document.documentElement.dataset.izifyTheme=state.preset;
-        schedule();
+        if (!keys) document.documentElement.dataset.izifyTheme=state.preset;
       },
       status:()=>({...stats,surfaces:Object.fromEntries(['main','sidebar','rightbar','player','topbar'].map(key=>[key,document.querySelectorAll(S[key]).length]))}),
-      destroy(){stopped=true;clearTimeout(timer);observer.disconnect();document.removeEventListener('load',onLoad,true);palette.remove();background.remove();delete document.documentElement.dataset.izifyTheme;},
+      destroy(){stopped=true;clearTimeout(timer);observer.disconnect();document.removeEventListener('load',onLoad,true);palette.remove();background.remove();wallpaper.destroy();Object.assign(S,baseSelectors);delete document.documentElement.dataset.izifyTheme;},
     };
   };
 })();

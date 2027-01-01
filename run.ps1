@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Position=0)][ValidateSet('uninstall')][string]$Command,
     [switch]$Restart, [switch]$Watch, [switch]$Once, [string]$SpotifyPath, [switch]$BuildOnly,
-    [switch]$Monitor, [switch]$AttachOnly, [switch]$RequireRunning, [switch]$Quiet)
+    [switch]$Monitor, [switch]$Worker, [switch]$AttachOnly, [switch]$RequireRunning, [switch]$Quiet)
 $ErrorActionPreference = 'Stop'
 if ($Command -eq 'uninstall') { & (Join-Path $PSScriptRoot 'uninstall.ps1') -Destination $PSScriptRoot -DeferCmdRemoval; return }
 . (Join-Path $PSScriptRoot 'tools/bundle.ps1')
@@ -24,7 +24,20 @@ function Get-SourceSignature {
 }
 $script:IzifyUpdater = New-IzifyUpdater -Root $PSScriptRoot
 if ($Monitor) {
-    Invoke-IzifyMonitor -Root $PSScriptRoot
+    # A launcher installed before the native idle loop starts this script and exits.
+    # Upgrade that executable once on the next sign-in after an in-app update.
+    if (-not $Worker -and $script:IzifyUpdater.Installed) {
+        $exe = Join-Path $PSScriptRoot 'Izify.Launcher.exe'
+        $source = Join-Path $PSScriptRoot 'tools/idle.cs'
+        if ([IO.File]::GetLastWriteTimeUtc($source) -gt [IO.File]::GetLastWriteTimeUtc($exe)) {
+            try {
+                Build-IzifyLauncher -Root $PSScriptRoot
+                Start-IzifyMonitor -Root $PSScriptRoot
+                return
+            } catch { Write-Verbose 'Using the PowerShell monitor until the next launcher build.' }
+        }
+    }
+    Invoke-IzifyMonitor -Root $PSScriptRoot -Worker:$Worker
     return
 }
 $installation = Assert-IzifySpotifyDesktop -SpotifyPath $SpotifyPath

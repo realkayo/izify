@@ -35,7 +35,7 @@ foreach($name in @('.env','spotify-shortcuts.json','auto-start.log','izify-insta
 foreach($file in Get-ChildItem -LiteralPath $first.github -Recurse -File -Force){
     Assert-Release (-not [IO.File]::ReadAllText($file.FullName).Contains($secret)) ('Private sentinel shipped: '+$file.Name)
 }
-foreach($name in @('instalar.bat','install.ps1','preparar-github.bat','tools/spotify-setup.ps1','tests/spotify-setup.ps1','dist/izify.bundle.js','src/core/gaara.js','assets/themes/gaara/seal.svg')){
+foreach($name in @('instalar.bat','install.ps1','preparar-github.bat','tools/spotify-setup.ps1','tests/spotify-setup.ps1','tests/memory.js','dist/izify.bundle.js','src/core/gaara.js','assets/themes/gaara/seal.svg')){
     Assert-Release (Test-Path -LiteralPath (Join-Path $first.github $name) -PathType Leaf) ('Release missing: '+$name)
 }
 . (Join-Path $first.github 'tools/bundle.ps1')

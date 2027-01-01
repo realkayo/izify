@@ -46,9 +46,9 @@ if ($NoAutoStart -and ($Launch -or $RemoveStoreSpotify)) {
 }
 if (-not $SourceRoot) { $SourceRoot = $PSScriptRoot }
 $files = @(
-    'VERSION','tools/updates.ps1','src/core/updates.js','src/core/markers.js',
+    'VERSION','tools/updates.ps1','src/core/updates.js','src/core/markers.js','src/core/native.js',
     'run.ps1','launch.ps1','uninstall.ps1','build.ps1','izify-ui.js','probe.js',
-    'tools/spotify-setup.ps1','tools/auto-start.ps1','tools/launcher.cs','tools/uninstall.ps1',
+    'tools/spotify-setup.ps1','tools/auto-start.ps1','tools/launcher.cs','tools/idle.cs','tools/uninstall.ps1',
     'tools/bundle.ps1','tools/cdp.ps1','tools/benchmark.ps1','tools/download-bridge.ps1','tools/download-worker.ps1',
     'src/ui.css','src/panel-extras.js','src/core/logs.js','src/core/storage.js','src/core/assets.js','src/core/performance.js',
     'src/core/plugins.js','src/core/themes.js','src/core/gaara.js','src/core/lyrics.js','src/core/personalization.js','src/core/download-bridge.js',

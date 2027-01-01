@@ -73,6 +73,9 @@ $script:step = 0; $script:injections = 0; $script:bundleReads = 0
 function Get-Process { @([pscustomobject]@{ Path = 'fixture/Spotify.exe' }) }
 function Get-SpotifyTarget { [pscustomobject]@{id='fixture'; webSocketDebuggerUrl='ws://127.0.0.1:9222/devtools/page/fixture'} }
 $script:sourceChecks = 0
+$script:opens = 0; $script:closes = 0
+function Open-IzifyCdp($Endpoint) { $script:opens++; [pscustomobject]@{ Endpoint=$Endpoint; Socket=@{State='Open'} } }
+function Close-IzifyCdp($Connection) { $script:closes++ }
 function Get-SourceSignature { $script:sourceChecks++; 'fixture-signature' }
 function Get-IzifyBundle { $script:bundleReads++; 'fixture-bundle' }
 function Invoke-IzifyExpression {
@@ -87,6 +90,42 @@ function Start-Sleep { $script:step++; if ($script:step -ge 4) { throw 'Test mon
 try { Invoke-IzifyMonitor -Root $destination -MutexName ('Local\Izify.Test.' + [Guid]::NewGuid().ToString('N')) } catch { if ($_.Exception.Message -ne 'Test monitor finished') { throw } }
 Assert-Test ($script:injections -eq 2 -and $script:bundleReads -eq 1) 'Monitor must reinject on reload and reuse its compiled bundle.'
 Assert-Test ($script:sourceChecks -eq 2) 'A stable renderer should not trigger a file scan on every poll.'
+Assert-Test ($script:opens -eq 1 -and $script:closes -eq 1) 'A stable page should reuse one socket and release it on exit.'
+
+$script:step=0; $script:injections=0
+function Invoke-IzifyExpression {
+    param($Endpoint,$Expression)
+    if ($Expression -eq 'fixture-bundle') { $script:injections++; return 'loaded' }
+    if ($script:step -eq 1) {
+        $script:IzifyMonitorConnection.Socket.State='Closed'
+        throw 'CDP connection closed.'
+    }
+    return 'loaded'
+}
+try { Invoke-IzifyMonitor -Root $destination -MutexName ('Local\Izify.Test.' + [Guid]::NewGuid().ToString('N')) } catch { if ($_.Exception.Message -ne 'Test monitor finished') { throw } }
+Assert-Test ($script:injections -eq 2 -and $script:opens -eq 3 -and $script:closes -eq 3) 'Reopening Spotify must reconnect and reinject exactly once.'
+
+$now=[datetime]::UtcNow
+$endpoint=(Get-SpotifyTarget).webSocketDebuggerUrl
+$id='1234567890123456789012345678901234567890'
+$handoff=@('IZIFY_IDLE',$endpoint,$now.AddHours(6).Ticks,'available','2.10.1',$id,$now.Ticks) -join '|'
+$cache=@{}
+Assert-Test ((Resume-IzifyWorker $cache $handoff) -eq $endpoint -and $cache.Commit -eq $id -and $cache.Status -eq 'available') 'The worker must retain the approved revision across idle periods.'
+Assert-Test (-not (Resume-IzifyWorker @{} $handoff.Replace($id,'bad'))) 'Invalid release identifier reached the updater.'
+Assert-Test (-not (Resume-IzifyWorker @{} $handoff.Replace('127.0.0.1','example.org'))) 'Remote idle endpoint accepted.'
+Assert-Test (-not (Resume-IzifyWorker @{} $handoff.Replace('2.10.1','invalid'))) 'Invalid resume version accepted.'
+$script:step=0; $script:injections=0; $script:bundleReads=0
+$script:IzifyUpdater=@{Installed=$true}
+$script:IzifyDownloadJobs=@{}
+$env:IZIFY_RESUME=$handoff
+function Invoke-IzifyExpression {
+    param($Endpoint,$Expression)
+    if ($Expression -eq 'fixture-bundle') { $script:injections++ }
+    return 'loaded|'
+}
+Invoke-IzifyMonitor -Root $destination -Worker -MutexName ('Local\Izify.Test.' + [Guid]::NewGuid().ToString('N'))
+Assert-Test ($script:step -eq 0 -and $script:injections -eq 0 -and $script:bundleReads -eq 0) 'A resumed worker must not rebuild or reload a healthy page.'
+$script:IzifyUpdater=$null
 
 # Reproduce the user's failure: Spotify stays running, CDP never appears.
 # Backdate the first sighting so the real loop goes past the reporting timeout.

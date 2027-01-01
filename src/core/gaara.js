@@ -33,7 +33,7 @@
     ${root} [data-testid="home-page"] div:has(> [data-testid="shortcut-background"])::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${alpha(c.accent,.55)},transparent);pointer-events:none}
     ${root} [data-testid="tracklist-row"][aria-selected="true"]{box-shadow:inset 2px 0 ${c.accent}!important}
     ${root} [data-testid="tracklist-row"]:hover{box-shadow:inset 2px 0 ${alpha(c.accent,.4)}!important}
-    ${root} [data-izify-lyrics-track] > [data-testid="lyrics-line"]{padding-inline-start:60px!important;opacity:${d.gaaraFocus ? .24 : .76};transition:${state.style.noAnim?'none':'color .25s ease,opacity .25s ease,text-shadow .25s ease'}!important}
+    ${root} [data-izify-lyrics-track] > [data-testid="lyrics-line"]{opacity:${d.gaaraFocus ? .24 : .76};transition:${state.style.noAnim?'none':'color .25s ease,opacity .25s ease,text-shadow .25s ease'}!important}
     ${root} [data-izify-lyrics-track] > [data-izify-lyric-active]{opacity:1!important;color:${c.text}!important;text-shadow:0 2px 20px ${alpha(c.accent,.18)}!important}
     ${root} [data-izify-lyrics-track] > [data-testid="lyrics-line"]:hover{opacity:1}
     ${root} .izify-lyrics-gaara{left:8px;filter:drop-shadow(0 2px 5px ${alpha(c.accent,.25)});border-inline-start:2px solid ${alpha(c.accent,.6)};padding-inline-start:3px;box-sizing:content-box}
@@ -63,7 +63,7 @@
     let observer=null,timer=null,banner=null,home=null,enabled=false;
     const remove=()=>{banner?.remove();banner=null;home=null;};
     function sync(){
-      timer=null;if(!enabled)return;
+      timer=null;if(!enabled||document.hidden)return;
       const next=document.querySelector('[data-testid="home-page"]');
       if(!next){remove();return;}
       if(home!==next||!banner?.isConnected){
@@ -81,12 +81,29 @@
       const state=getState();banner.querySelector('.izify-gaara-home-seal').hidden=!state.decor.gaaraSeal;
       for(const button of banner.querySelectorAll('[data-atmosphere]'))button.setAttribute('aria-pressed',String(button.dataset.atmosphere===state.decor.gaaraAtmosphere));
     }
-    const schedule=()=>{if(enabled&&!timer)timer=setTimeout(sync,80);};
-    function stop(){enabled=false;clearTimeout(timer);timer=null;observer?.disconnect();observer=null;remove();}
-    return {apply(state){
-      if(M.themeCharacter(state)!=='gaara'||!state.decor.gaaraHome||M.isLightMode?.()){stop();return;}
-      if(!enabled){enabled=true;observer=new MutationObserver(records=>{if(records.some(r=>r.target.matches?.('[data-testid="home-page"]')||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches('[data-testid="home-page"],.izify-gaara-home')||n.querySelector('[data-testid="home-page"]')))))schedule();});observer.observe(document.body,{subtree:true,childList:true});}
+    const schedule=()=>{if(enabled&&!document.hidden&&!timer)timer=setTimeout(sync,80);};
+    function visibility(){
+      clearTimeout(timer);timer=null;observer.disconnect();
+      if(document.hidden)return;
+      observer.observe(document.body,{subtree:true,childList:true});
       sync();
+    }
+    function stop(){
+      enabled=false;clearTimeout(timer);timer=null;observer?.disconnect();observer=null;
+      document.removeEventListener('visibilitychange',visibility);remove();
+    }
+    return {releaseDetached(){if(home&&!home.isConnected)remove();},apply(state){
+      if(M.themeCharacter(state)!=='gaara'||!state.decor.gaaraHome||M.isLightMode?.()){stop();return;}
+      if(!enabled){
+        enabled=true;
+        const page='[data-testid="home-page"]';
+        observer=new MutationObserver(records=>{
+          if(records.some(r=>r.target.matches?.(page)||[...r.addedNodes,...r.removedNodes].some(n=>
+            n.nodeType===1&&(n.matches(page+',.izify-gaara-home')||n.querySelector(page)))))schedule();
+        });
+        document.addEventListener('visibilitychange',visibility);
+        visibility();
+      }else sync();
     },destroy:stop};
   };
 })();

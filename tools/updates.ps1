@@ -168,7 +168,7 @@ function Get-IzifyPageState([string]$Endpoint) {
         $mode = if ($u.Installed) { 'installed' } else { 'source' }
         $poll = "'loaded|' + (window.__izifyUpdates?.poll('$($u.Status)','$($u.Latest)','$mode') || '')"
     }
-    $reply = Invoke-IzifyExpression $Endpoint "(!document.documentElement || !document.body) ? 'loading' : (window.__spotifyJsRunner === true && window.izify ? $poll : 'ready')"
+    $reply = Invoke-IzifyExpression $Endpoint "location.origin !== 'https://xpui.app.spotify.com' ? 'detached' : (!document.documentElement || !document.body) ? 'loading' : (window.__spotifyJsRunner === true && window.izify ? $poll : 'ready')"
     $parts = ([string]$reply).Split('|')
     if ($u -and $parts[0] -eq 'loaded') { Step-IzifyUpdater $u $parts[1] }
     return $parts[0]

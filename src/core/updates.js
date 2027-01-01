@@ -1,7 +1,7 @@
 /* The desktop monitor owns network requests. This view only queues two actions. */
 (() => {
   const M = window.__izifyModules;
-  M.createUpdates = ({panel, layer, version, save, toast}) => {
+  M.createUpdates = ({layer, version, save, toast}) => {
     const key = 'izify:updates:ignored';
     const notice = document.createElement('aside');
     notice.className = 'update-notice';
@@ -14,11 +14,11 @@
       <button class="link" id="updateSkip">Ignore</button></div>`;
     layer.append(notice);
     const apply = notice.querySelector('#updateNow'), skip = notice.querySelector('#updateSkip');
-    const check = panel.querySelector('#updateCheck'), status = panel.querySelector('#updateStatus');
+    let panel, check = {disabled:false}, status = {textContent:''};
     let ignored = '', latest = '', pending = '', previous = '', manual = false, timer;
     try { ignored = localStorage.getItem(key) || ''; } catch {}
     const place = () => {
-      const open = panel.classList.contains('open');
+      const open = panel?.classList.contains('open');
       const parent = open ? panel : layer;
       if (notice.parentNode !== parent) parent.insertBefore(notice, open ? panel.querySelector('.body') : null);
     };
@@ -35,7 +35,24 @@
         toast('Update service unavailable');
       }, action === 'check' ? 135000 : 75000);
     }
-    check.onclick = () => {
+    function attach(menu) {
+      panel = menu;
+      const button = panel.querySelector('#updateCheck'), label = panel.querySelector('#updateStatus');
+      button.disabled = check.disabled;
+      if (status.textContent) label.textContent = status.textContent;
+      check = button;
+      status = label;
+      check.onclick = requestCheck;
+    }
+    function detach() {
+      if (!panel) return;
+      check.onclick = null;
+      check = {disabled:check.disabled};
+      status = {textContent:status.textContent};
+      panel = null;
+      place();
+    }
+    function requestCheck() {
       manual = true;
       previous = '';
       notice.hidden = true;
@@ -97,7 +114,7 @@
       if (!busy && state !== 'idle') manual = false;
       return '';
     }
-    window.__izifyUpdates = Object.freeze({poll});
-    return {place, destroy() { clearTimeout(timer); notice.remove(); delete window.__izifyUpdates; }};
+    window.__izifyUpdates = Object.freeze({poll, get pending() { return !!pending; }});
+    return {place, attach, detach, destroy() { clearTimeout(timer); detach(); notice.remove(); delete window.__izifyUpdates; }};
   };
 })();

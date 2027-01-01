@@ -1,0 +1,65 @@
+(async()=>{
+  const ui=document.querySelector('#izify-host').shadowRoot;
+  const q=s=>ui.querySelector(s), count=()=>ui.querySelectorAll('*').length;
+  const assert=(value,message)=>{if(!value)throw Error(message);};
+  const wait=()=>new Promise(resolve=>setTimeout(resolve,200));
+  izify.applyPreset('spotify');izify.open('estilo');
+  q('[data-marker="kuromi"]').click();await wait();
+  q('#profName').value='draft';q('#cfgJson').value='config';
+  q('.body').scrollTop=85;
+  const open=count(), state=JSON.stringify(izify.state);
+  Object.defineProperty(document,'hidden',{value:true,configurable:true});
+  document.dispatchEvent(new Event('visibilitychange'));
+  window.__izifyMaintain(true);
+  assert(q('.panel.open'),'keep open settings');
+  izify.close();window.__izifyMaintain(true);
+  assert(q('.panel'),'keep recently closed settings');
+  const now=performance.now();
+  Object.defineProperty(performance,'now',{configurable:true,value:()=>now+31000});
+  window.__izifyMaintain(false);
+  assert(q('.panel'),'no pressure');
+  window.__izifyMaintain(true);
+  delete performance.now;delete document.hidden;
+  document.dispatchEvent(new Event('visibilitychange'));
+  const released=count();
+  assert(!q('.panel')&&JSON.stringify(izify.state)===state,'discard only inactive controls');
+  window.__izifyUpdates.poll('available','9.0.0','installed');
+  assert(!q('#layer > .update-notice').hidden,'updates after panel release');
+  window.__izifyUpdates.poll('current','','installed');
+  izify.open();await wait();
+  assert(q('.tab.on').dataset.t==='estilo'&&q('.body').scrollTop===85,'restore tab and position');
+  assert(q('#profName').value==='draft'&&q('#cfgJson').value==='config','restore drafts');
+  q('#profName').value=q('#cfgJson').value='';
+  q('#undo').click();assert(izify.state.decor.progressHandle!=='kuromi','history preserved');
+  q('#redo').click();assert(izify.state.decor.progressHandle==='kuromi','redo preserved');
+  for(let i=0;i<3;i++){
+    let expire;
+    const original=window.setTimeout;
+    window.setTimeout=(fn,ms,...args)=>ms===180000?(expire=fn,0):original(fn,ms,...args);
+    try { izify.close(); } finally { window.setTimeout=original; }
+    expire();assert(count()===released,'no leftover controls');
+    izify.open();await wait();
+    assert(ui.querySelectorAll('.panel').length===1 && count()===open,'no duplicated controls');
+  }
+  izify.open('fundo');
+  const canvas=document.createElement('canvas'),transfer=new DataTransfer();
+  canvas.width=98;canvas.height=55;
+  const file=await new Promise(resolve=>canvas.toBlob(resolve));
+  transfer.items.add(new File([file],'wallpaper.png',{type:'image/png'}));
+  const input=q('#bgFile');input.files=transfer.files;input.dispatchEvent(new Event('change'));
+  await wait();
+  const url=()=>document.querySelector('#izify-background')?.style.backgroundImage.match(/blob:[^"]+/)?.[0];
+  const check=async()=>{const image=new Image();image.src=url();await image.decode();assert(image.naturalWidth===98 && image.naturalHeight===55,'wallpaper dimensions');};
+  const first=url();
+  assert(first&&izify.state.bg.image.startsWith('data:image/jpeg'),'local wallpaper storage');
+  await check();
+  izify.set('bg.blur',8);await wait();
+  assert(url()===first,'reuse wallpaper URL');
+  q('#bgClear').click();await wait();
+  assert(!url()&&await fetch(first).then(()=>false,()=>true),'revoke removed wallpaper');
+  q('#undo').click();await wait();await check();
+  const button=document.getElementById('izify-btn');
+  button.remove();await wait();await wait();
+  assert(button.isConnected&&document.querySelectorAll('#izify-btn').length===1,'restore toolbar button');
+  return {open,released,cycles:3,restore:true,wallpaper:true};
+})()

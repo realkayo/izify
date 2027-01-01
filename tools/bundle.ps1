@@ -1,7 +1,7 @@
 # Bundler for Windows PowerShell 5.1; no external tools.
 function Get-IzifyBundleFiles {
     param([Parameter(Mandatory)][string]$Root)
-    @('VERSION','src/core/updates.js','src/core/markers.js','src/core/assets.js','src/core/performance.js','src/core/logs.js', 'src/core/storage.js', 'src/core/plugins.js', 'src/core/themes.js','src/core/gaara.js', 'src/core/lyrics.js', 'src/core/personalization.js', 'src/core/download-bridge.js', 'src/panel-extras.js',
+    @('VERSION','src/core/updates.js','src/core/markers.js','src/core/native.js','src/core/assets.js','src/core/performance.js','src/core/logs.js', 'src/core/storage.js', 'src/core/plugins.js', 'src/core/themes.js','src/core/gaara.js', 'src/core/lyrics.js', 'src/core/personalization.js', 'src/core/download-bridge.js', 'src/panel-extras.js',
       'src/ui.css', 'assets/logo.txt', 'izify-ui.js', 'plugins/ad-block.js', 'plugins/download.js', 'probe.js',
       'tools/download-bridge.ps1', 'tools/download-worker.ps1', 'assets/themes/kuromi/head.png', 'assets/themes/kuromi/wallpaper.png', 'assets/themes/kuromi/liked-songs.png', 'assets/themes/gaara/head.png', 'assets/themes/gaara/wallpaper.jpg','assets/themes/gaara/seal.svg','assets/themes/gaara/gourd.svg','assets/themes/gaara/liked-songs.svg') |
         ForEach-Object { Join-Path $Root $_ }
@@ -30,7 +30,7 @@ function Get-IzifyBundle {
         }
         builtins = @(@{ id = 'ad-block'; source = & $read 'plugins/ad-block.js' }, @{ id = 'download'; source = & $read 'plugins/download.js' })
     } | ConvertTo-Json -Depth 8 -Compress
-    $core = @('src/core/updates.js','src/core/markers.js','src/core/assets.js','src/core/logs.js','src/core/storage.js','src/core/performance.js','src/core/plugins.js','src/core/themes.js','src/core/gaara.js','src/core/lyrics.js','src/core/personalization.js','src/core/download-bridge.js','src/panel-extras.js') |
+    $core = @('src/core/updates.js','src/core/markers.js','src/core/native.js','src/core/assets.js','src/core/logs.js','src/core/storage.js','src/core/performance.js','src/core/plugins.js','src/core/themes.js','src/core/gaara.js','src/core/lyrics.js','src/core/personalization.js','src/core/download-bridge.js','src/panel-extras.js') |
         ForEach-Object { & $read $_ }
     $entry = & $read 'izify-ui.js'
     @"

@@ -23,9 +23,9 @@ One PowerShell command to install. Keeps working when Spotify updates.
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/panel-kuromi.png" alt="izify themes" width="32%">
+  <img src="docs/screenshots/panel-kuromi.png" alt="Izify theme picker with Kuromi selected" width="32%">
   <img src="docs/screenshots/panel-plugins.png" alt="izify plugins: Adblock and Download" width="32%">
-  <img src="docs/screenshots/panel-gaara.png" alt="izify style settings" width="32%">
+  <img src="docs/screenshots/panel-gaara.png" alt="Gaara playback, lyrics and volume markers" width="32%">
 </p>
 
 ## Install
@@ -82,15 +82,26 @@ notification bell. The panel opens on the right.
 |---|---|
 | **Themes** | Izify, Kuromi, Gaara, Ocean, Sunset, Pink, AMOLED, Light, Mist and Coffee, plus the stock Spotify look |
 | **Colors and style** | Change colors, the background and the look of the app yourself |
-| **Style → Player** | Preview separate playback and volume markers. Pick a built-in icon or upload an image. Set the size, bar thickness and colors. |
+| **Style → Player** | Choose time, lyrics and volume markers separately. Pick an icon or upload your own image. Choose **Theme pair** to link volume to playback. |
 | **Background** | Pick a gradient or wallpaper. Click a slider value to restore its default. |
 | **Undo and redo** | Use the header arrows to revisit up to 20 appearance changes. Ctrl+Z and Ctrl+Shift+Z work inside the panel outside text fields. |
 | **Light mode** | Use the footer switch to cut effects and hide decorative backgrounds without losing your settings. |
-| **Lyrics** | Bigger, focused lyrics view with theme markers |
+| **Lyrics** | The marker follows the active line in synced lyrics and hides during instrumental breaks. Select **Off** to remove it. |
 | **No ads** | Built-in Adblock: no audio ads, no banners, no breaks between songs |
 | **Plugins** | Turn plugins on and off, or load your own |
 
-Your settings are saved on your PC only.
+Your settings are saved on your PC only. With the **Spotify** preset, changing a marker keeps the original colors, fonts and spacing.
+
+The desktop monitor reconnects when Spotify reopens through the configured shortcut.
+While idle, a small C# process checks the local connection. PowerShell exits after
+startup and returns for updates, pending tasks or a renderer reload. A PowerShell
+fallback keeps the monitor running if the native connection repeatedly fails.
+Settings load on first open. After three minutes closed, Izify discards the menu
+controls and keeps your tab, drafts and undo history. With Spotify hidden, the
+monitor checks for sustained memory growth or high system memory use and can
+release the closed controls after 30 seconds. Izify also drops references to old
+lyrics and detached Gaara decorations. Spotify keeps control of playback, artwork
+and its own caches. These optimizations run automatically in normal mode.
 
 ## Uninstall
 
