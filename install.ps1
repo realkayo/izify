@@ -4,10 +4,10 @@ param(
     [string]$Destination = (Join-Path $env:LOCALAPPDATA 'Izify'),
     [switch]$NoPath,
     [switch]$NoAutoStart,
+    [switch]$RemoveStoreSpotify,
     [switch]$NoPauseOnError,
     [switch]$Launch
 )
-Clear-Host
 try {
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch {}
@@ -41,50 +41,71 @@ function Write-IzifyInstall {
     else { Write-Host $line }
 }
 Write-IzifyInstall 'Preparing install...'
+if ($NoAutoStart -and ($Launch -or $RemoveStoreSpotify)) {
+    throw '-Launch and -RemoveStoreSpotify require automatic installation. Drop -NoAutoStart.'
+}
 if (-not $SourceRoot) { $SourceRoot = $PSScriptRoot }
-$files = @('run.ps1','launch.ps1','uninstall.ps1','build.ps1','tools/uninstall.ps1','tools/bundle.ps1','tools/cdp.ps1','tools/auto-start.ps1','tools/launcher.cs',
-    'izify-ui.js','src/ui.css','src/panel-extras.js','src/core/logs.js','src/core/storage.js','src/core/assets.js','src/core/performance.js','tools/benchmark.ps1',
-    'src/core/plugins.js','src/core/themes.js','src/core/gaara.js','src/core/lyrics.js','src/core/personalization.js','src/core/download-bridge.js','assets/logo.txt','assets/icons/download.svg','assets/icons/LICENSE',
+$files = @(
+    'VERSION','tools/updates.ps1','src/core/updates.js','src/core/markers.js',
+    'run.ps1','launch.ps1','uninstall.ps1','build.ps1','izify-ui.js','probe.js',
+    'tools/spotify-setup.ps1','tools/auto-start.ps1','tools/launcher.cs','tools/uninstall.ps1',
+    'tools/bundle.ps1','tools/cdp.ps1','tools/benchmark.ps1','tools/download-bridge.ps1','tools/download-worker.ps1',
+    'src/ui.css','src/panel-extras.js','src/core/logs.js','src/core/storage.js','src/core/assets.js','src/core/performance.js',
+    'src/core/plugins.js','src/core/themes.js','src/core/gaara.js','src/core/lyrics.js','src/core/personalization.js','src/core/download-bridge.js',
+    'assets/logo.txt','assets/icons/download.svg','assets/icons/LICENSE',
     'assets/themes/kuromi/head.png','assets/themes/kuromi/wallpaper.png','assets/themes/kuromi/liked-songs.png',
     'assets/themes/gaara/head.png','assets/themes/gaara/wallpaper.jpg','assets/themes/gaara/seal.svg','assets/themes/gaara/gourd.svg','assets/themes/gaara/liked-songs.svg',
-    'plugins/ad-block.js','plugins/download.js','plugins/example.js','tools/download-bridge.ps1','tools/download-worker.ps1','probe.js')
+    'plugins/ad-block.js','plugins/download.js','plugins/example.js'
+)
 $local = $SourceRoot -and (Test-Path -LiteralPath (Join-Path $SourceRoot 'run.ps1') -PathType Leaf)
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $Destination = [System.IO.Path]::GetFullPath($Destination)
 $manifest = @{}
+function Get-IzifyRemotePackage {
+    $ProgressPreference = 'SilentlyContinue'
+    $archive = $null
+    $stream = $null
+    try {
+        Add-Type -AssemblyName System.IO.Compression
+        $commit = Invoke-RestMethod 'https://api.github.com/repos/realkayo/izify/commits/main' -Headers @{ 'User-Agent' = 'Izify-Installer' } -TimeoutSec 30
+        if ($commit.sha -notmatch '^[a-f0-9]{40}$') { throw 'Invalid commit response.' }
+        $url = 'https://codeload.github.com/realkayo/izify/zip/' + $commit.sha
+        $stream = (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 120).RawContentStream
+        $stream.Position = 0
+        $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Read)
+        # Read only approved paths from one snapshot. Never extract the repository to disk.
+        foreach ($file in $files) {
+            $entry = $archive.GetEntry("izify-$($commit.sha)/$file")
+            if (-not $entry -or -not $entry.Length) { throw "Missing or empty file: $file" }
+            $inputStream = $entry.Open()
+            $copy = [IO.MemoryStream]::new()
+            try { $inputStream.CopyTo($copy); $manifest[$file] = $copy.ToArray() }
+            finally { $copy.Dispose(); $inputStream.Dispose() }
+        }
+    } catch {
+        throw ('Izify download failed. Retry or extract the project ZIP and run instalar.bat. ' + $_.Exception.Message)
+    } finally {
+        if ($archive) { $archive.Dispose() }
+        if ($stream) { $stream.Dispose() }
+    }
+}
 if ($local) {
     foreach ($file in $files) {
-        if ($file -match '\.(png|jpg)$') { $manifest[$file] = [IO.File]::ReadAllBytes((Join-Path $SourceRoot $file)) }
-        else { $manifest[$file] = [System.IO.File]::ReadAllText((Join-Path $SourceRoot $file), $utf8) }
+        $manifest[$file] = [IO.File]::ReadAllBytes((Join-Path $SourceRoot $file))
+        if (-not $manifest[$file].Length) { throw "Empty package file: $file" }
     }
 } else {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    try {
-        $commit = Invoke-RestMethod 'https://api.github.com/repos/realkayo/izify/commits/main' -Headers @{ 'User-Agent' = 'Izify-Installer' }
-        if ($commit.sha -notmatch '^[a-f0-9]{40}$') { throw 'Invalid commit response.' }
-        $base = 'https://raw.githubusercontent.com/realkayo/izify/' + $commit.sha + '/'
-        # Download a consistent commit completely before replacing installed files.
-        foreach ($file in $files) {
-            $response = Invoke-WebRequest ($base + $file) -UseBasicParsing
-            $stream = $response.RawContentStream
-            $stream.Position = 0
-            if ($file -match '\.(png|jpg)$') {
-                $copy = New-Object IO.MemoryStream
-                try { $stream.CopyTo($copy); $manifest[$file] = $copy.ToArray() } finally { $copy.Dispose(); $stream.Dispose() }
-            } else {
-                $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
-                try { $manifest[$file] = $reader.ReadToEnd() } finally { $reader.Dispose() }
-            }
-        }
-    } catch { Write-IzifyInstall ('Download failed: ' + $_.Exception.Message) 'ERRO'; throw ('Publish the Izify scripts to realkayo/izify (main) first. Download failed: ' + $_.Exception.Message) }
+    Write-IzifyInstall 'Downloading Izify...'
+    Get-IzifyRemotePackage
 }
-Write-IzifyInstall ($manifest['assets/logo.txt'].TrimEnd()) '' -Logo
+Write-IzifyInstall ($utf8.GetString($manifest['assets/logo.txt']).TrimEnd()) '' -Logo
 # Validate support before writing the installation, editing PATH/shortcuts or stopping apps.
 if (-not $NoAutoStart) {
-    . ([scriptblock]::Create($manifest['tools/auto-start.ps1']))
-    $installation = Get-IzifySpotifyInstallation
+    # Load the checked package in memory for the public command under Restricted policy.
+    . ([scriptblock]::Create($utf8.GetString($manifest['tools/auto-start.ps1'])))
+    . ([scriptblock]::Create($utf8.GetString($manifest['tools/spotify-setup.ps1'])))
+    $installation = Initialize-IzifySpotify -RemoveStoreSpotify:$RemoveStoreSpotify
     Write-IzifyInstall ($installation.Label + $(if ($installation.Version) { ' - ' + $installation.Version } else { '' })) 'FOUND'
-    $installation = Assert-IzifySpotifyDesktop -SpotifyPath $installation.Path
     $spotifyExe = $installation.Path
 }
 Write-IzifyInstall 'Copying files...'
@@ -92,8 +113,7 @@ foreach ($file in $files) {
     $target = [System.IO.Path]::GetFullPath((Join-Path $Destination $file))
     if (-not $target.StartsWith($Destination + [System.IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid package path.' }
     [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($target))
-    if ($file -match '\.(png|jpg)$') { [IO.File]::WriteAllBytes($target, $manifest[$file]) }
-    else { [System.IO.File]::WriteAllText($target, $manifest[$file], $utf8) }
+    [IO.File]::WriteAllBytes($target, $manifest[$file])
 }
 $shim = '@if /I "%~1"=="uninstall" (powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1" %* & exit /b)' + "`r`n" +
     '@powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1" %*' + "`r`n" +
@@ -111,10 +131,6 @@ if (-not $NoPath) {
     if (-not (($env:Path -split ';') | Where-Object { $_.TrimEnd('\') -ieq $Destination.TrimEnd('\') })) { $env:Path += ';' + $Destination }
 }
 if (-not $NoAutoStart) {
-    # The public `irm ... | iex` command works with Restricted execution policy.
-    # Import the already-downloaded helper as code, without changing system policy.
-    $integrationCode = [IO.File]::ReadAllText((Join-Path $Destination 'tools/auto-start.ps1'), $utf8)
-    . ([scriptblock]::Create($integrationCode))
     Write-IzifyInstall 'Building the launcher and setting up auto-start...'
     Stop-IzifyMonitor -Root $Destination
     Build-IzifyLauncher -Root $Destination
@@ -132,7 +148,6 @@ else {
     Write-IzifyInstall 'Done. From now on, just open Spotify from its usual shortcut.' 'OK'
 }
 Write-IzifyInstall 'To remove it: izify uninstall'
-if ($Launch -and $NoAutoStart) { throw '-Launch needs the automatic install (drop -NoAutoStart).' }
 } catch {
     $installFailure = $_
     Write-IzifyInstall $installFailure.Exception.Message 'ERRO'

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$ProjectRoot)
+param([string]$ProjectRoot, [switch]$ListFiles)
 $ErrorActionPreference='Stop'
 if(-not $ProjectRoot){$ProjectRoot=Split-Path $PSScriptRoot -Parent}
 $root=[IO.Path]::GetFullPath($ProjectRoot).TrimEnd([IO.Path]::DirectorySeparatorChar)
@@ -30,10 +30,12 @@ if($assignments[0].Right -isnot [Management.Automation.Language.CommandExpressio
 $runtime=@($assignments[0].Right.Expression.SafeGetValue())
 if(-not $runtime.Count -or @($runtime|Where-Object {$_ -isnot [string]}).Count){throw 'Invalid installer package list.'}
 $extras=@('install.ps1','instalar.bat','preparar-github.bat','tools/prepare-release.ps1','docs/README-release.md','docs/release.gitignore',
+ 'tests/updates.ps1','tests/panel.js',
  'tests/auto-start.ps1','tests/download.ps1','tests/fixture.html','tests/gaara-preview.js','tests/gaara.js',
- 'tests/headless.ps1','tests/installer-fixture.ps1','tests/installer.ps1','tests/smoke.ps1','tests/uninstall.ps1','tests/release.ps1')
+ 'tests/headless.ps1','tests/installer-fixture.ps1','tests/installer.ps1','tests/spotify-setup.ps1','tests/smoke.ps1','tests/uninstall.ps1','tests/release.ps1')
 $files=@(($runtime+$extras)|Sort-Object -Unique)
 foreach($name in $files){[void](Get-ReleaseSource $name)}
+if ($ListFiles) { return $files }
 
 # Always create a new directory. No recursive deletion and no access to AppData.
 $output=Join-Path $root 'release'
@@ -78,12 +80,19 @@ foreach($path in @($stage,$ready)){
     $resolved=[IO.Path]::GetFullPath($path)
     if(-not $resolved.StartsWith([IO.Path]::GetFullPath($folder)+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Release staging escaped output directory.'}
 }
-[IO.Directory]::Move($stage,$ready)
+# Windows can briefly hold the staged directory open after file inspection.
+for ($attempt=0; ; $attempt++) {
+    try { [IO.Directory]::Move($stage,$ready); break }
+    catch [IO.IOException] {
+        if ($attempt -ge 4 -or (Test-Path -LiteralPath $ready)) { throw }
+        Start-Sleep -Milliseconds (150 * ($attempt + 1))
+    }
+}
 $stage=$ready
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip=Join-Path $folder ($id+'.zip')
 [IO.Compression.ZipFile]::CreateFromDirectory($stage,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
 Write-Host '[OK] Pacote limpo criado. Preferencias locais preservadas.'
-Write-Host ('GitHub: '+$stage)
+Write-Host ('Pasta do pacote: '+$stage)
 Write-Host ('ZIP para enviar: '+$zip)
 [pscustomobject]@{folder=$folder;github=$stage;zip=$zip;files=$entries.Count+1}

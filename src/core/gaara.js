@@ -19,16 +19,12 @@
   const dunes=color=>'url("data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 300" fill="none" stroke="${color}" stroke-width="1"><path d="M-20 180Q140 40 330 170T730 130M-20 196Q140 56 330 186T730 146M-20 212Q140 72 330 202T730 162M-20 228Q140 88 330 218T730 178M-20 244Q140 104 330 234T730 194M-20 260Q140 120 330 250T730 210"/></svg>`)+'")';
   M.buildGaaraCSS=state=>{
     if(M.themeCharacter(state)!=='gaara')return '';
-    const c=state.colors,d=state.decor,seal=M.assetURL('gaaraSeal'),gourd=M.assetURL('gaaraGourd');
+    const c=state.colors,d=state.decor,seal=M.assetURL('gaaraSeal');
     const art=d.gaaraSand&&!M.isLightMode?.(),emblem=d.gaaraSeal;
     const root='html[data-izify-character="gaara"][data-izify-theme]';
     return `
-    ${root}{--gaara-seal:url(${JSON.stringify(seal)});--gaara-gourd:url(${JSON.stringify(gourd)});--gaara-ink:#e97e63}
+    ${root}{--gaara-seal:url(${JSON.stringify(seal)});--gaara-ink:#e97e63}
     ${root} #izify-btn{border-radius:9px!important;border:1px solid ${alpha(c.accent,.25)}!important}
-    ${d.progressHandle==='gaara'?`
-    ${root} :is(.playback-progressbar,[data-testid="playback-progressbar"]) [data-testid="progress-bar-handle"]{background-image:var(--gaara-seal)!important;width:28px!important;height:28px!important;margin-left:-14px!important}
-    ${root} :is(.main-nowPlayingBar-volumeBar,[data-testid="volume-bar"]) [data-testid="progress-bar-handle"]{background-image:var(--gaara-gourd)!important;width:24px!important;height:30px!important;margin-left:-12px!important}
-    `:''}
     ${root} :is([data-testid="playback-progressbar"],[data-testid="volume-bar"]) .x-progressBar-fillColor{background-image:radial-gradient(circle at 1px 1px,${alpha(c.text,.3)} .7px,transparent .9px)!important;background-size:5px 4px!important}
     ${root} img[src^="https://misc.scdn.co/liked-songs/"]{padding:0!important;object-fit:cover!important}
     ${root} [data-testid="entity-header"]:has(img[src^="https://misc.scdn.co/liked-songs/"]){background:linear-gradient(120deg,${alpha(c.accent,.16)},${c.panel} 70%)!important}

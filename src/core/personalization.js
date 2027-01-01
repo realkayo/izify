@@ -9,7 +9,7 @@
     const lyrics=M.createLyricsDecoration({getState,setPreference}),gaaraHome=M.createGaaraHome({getState,setPreference});
     const listeners=new Set();
     const writable=fn=>(...args)=>{if(closed)throw new Error('This personalization API was closed. Get the current Izify API.');return fn(...args);};
-    const style=(id,text)=>{let node=document.getElementById(id);if(!node){node=document.createElement('style');node.id=id;document.head.append(node);}node.textContent=text;};
+    const style=(id,text)=>{let node=document.getElementById(id);if(!node){node=document.createElement('style');node.id=id;document.head.append(node);}if(node.textContent!==text)node.textContent=text;};
     function syncButton(state=getState()){
       const button=getButton();if(!button)return;
       const native=state.preset==='spotify',c=state.colors;

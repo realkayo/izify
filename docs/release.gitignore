@@ -16,5 +16,6 @@ spotify-shortcuts.json
 auto-start-status.json
 izify-install.json
 izify.cmd
-dist/*
-!dist/izify.bundle.js
+/dist/
+/release-manifest.json
+*.zip

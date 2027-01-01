@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'tools/auto-start.ps1')
+. (Join-Path $root 'tools/updates.ps1')
 function Assert-Test($Value, $Message) { if (-not $Value) { throw $Message } }
 $destination = Join-Path $root ('.test-artifacts/auto start-' + [Guid]::NewGuid().ToString('N'))
 & (Join-Path $root 'install.ps1') -SourceRoot $root -Destination $destination -NoPath -NoAutoStart
@@ -71,18 +72,21 @@ Assert-Test (($script:stopped -join ',') -eq '100' -and $script:launched -eq $de
 $script:step = 0; $script:injections = 0; $script:bundleReads = 0
 function Get-Process { @([pscustomobject]@{ Path = 'fixture/Spotify.exe' }) }
 function Get-SpotifyTarget { [pscustomobject]@{id='fixture'; webSocketDebuggerUrl='ws://127.0.0.1:9222/devtools/page/fixture'} }
-function Get-SourceSignature { 'fixture-signature' }
+$script:sourceChecks = 0
+function Get-SourceSignature { $script:sourceChecks++; 'fixture-signature' }
 function Get-IzifyBundle { $script:bundleReads++; 'fixture-bundle' }
 function Invoke-IzifyExpression {
     param($Endpoint, $Expression)
     if ($Expression -eq 'fixture-bundle') { $script:injections++; return 'loaded' }
-    if ($Expression -eq '!!document.documentElement && !!document.body') { return $script:step -ne 0 }
+    if ($script:step -eq 0) { return 'loading' }
     # Simulate a renderer reload on the third poll.
-    return $script:step -ne 2
+    if ($script:step -eq 2) { return 'ready' }
+    return 'loaded'
 }
 function Start-Sleep { $script:step++; if ($script:step -ge 4) { throw 'Test monitor finished' } }
 try { Invoke-IzifyMonitor -Root $destination -MutexName ('Local\Izify.Test.' + [Guid]::NewGuid().ToString('N')) } catch { if ($_.Exception.Message -ne 'Test monitor finished') { throw } }
 Assert-Test ($script:injections -eq 2 -and $script:bundleReads -eq 1) 'Monitor must reinject on reload and reuse its compiled bundle.'
+Assert-Test ($script:sourceChecks -eq 2) 'A stable renderer should not trigger a file scan on every poll.'
 
 # Reproduce the user's failure: Spotify stays running, CDP never appears.
 # Backdate the first sighting so the real loop goes past the reporting timeout.

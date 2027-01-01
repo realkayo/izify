@@ -7,6 +7,7 @@ if ($Command -eq 'uninstall') { & (Join-Path $PSScriptRoot 'uninstall.ps1') -Des
 . (Join-Path $PSScriptRoot 'tools/bundle.ps1')
 . (Join-Path $PSScriptRoot 'tools/cdp.ps1')
 . (Join-Path $PSScriptRoot 'tools/auto-start.ps1')
+. (Join-Path $PSScriptRoot 'tools/updates.ps1')
 . (Join-Path $PSScriptRoot 'tools/download-bridge.ps1')
 if ($BuildOnly) { & (Join-Path $PSScriptRoot 'build.ps1'); return }
 function Get-SpotifyTarget {
@@ -21,6 +22,7 @@ function Get-SourceSignature {
         $file = Get-Item -LiteralPath $_; '{0}:{1}:{2}' -f $file.FullName, $file.LastWriteTimeUtc.Ticks, $file.Length
     }) -join '|'
 }
+$script:IzifyUpdater = New-IzifyUpdater -Root $PSScriptRoot
 if ($Monitor) {
     Invoke-IzifyMonitor -Root $PSScriptRoot
     return
@@ -30,7 +32,7 @@ $SpotifyPath = $installation.Path
 # An already-open Store client must not be injected or stopped, even if it exposes CDP.
 $openProcesses = @(Get-Process -Name Spotify -ErrorAction SilentlyContinue)
 if ($openProcesses | Where-Object { try { $_.Path -match '(?i)[\\/]WindowsApps[\\/]' } catch { $false } }) {
-    throw 'The Microsoft Store version is not supported. Uninstall it and install: https://download.scdn.co/SpotifySetup.exe'
+    throw 'Quit Store Spotify and open the Desktop shortcut. Run the Izify installer to remove Store Spotify.'
 }
 $target = Get-SpotifyTarget
 if (-not $target) {
@@ -68,7 +70,13 @@ do {
     $signature = Get-SourceSignature
     $loaded = $false
     if ($lastTarget -eq $target.id -and $lastSignature) {
-        try { $loaded = (Invoke-IzifyExpression $target.webSocketDebuggerUrl 'window.__spotifyJsRunner === true') -eq $true } catch { Start-Sleep -Seconds 1; continue }
+        try { $loaded = (Get-IzifyPageState $target.webSocketDebuggerUrl) -eq 'loaded' } catch { Start-Sleep -Seconds 1; continue }
+    }
+    if ($script:IzifyUpdater.Reload) {
+        . (Join-Path $PSScriptRoot 'tools/bundle.ps1')
+        $script:IzifyUpdater.Reload = $false
+        $signature = Get-SourceSignature
+        $loaded = $false
     }
     $changed = $Watch -and $signature -ne $lastSignature
     if (-not $loaded -or $changed) {

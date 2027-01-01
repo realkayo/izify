@@ -30,28 +30,42 @@ One PowerShell command to install. Keeps working when Spotify updates.
 
 ## Install
 
-**1. Use the right Spotify.** izify does not work with the Microsoft Store version.
-If you have it, uninstall it first (Settings → Apps → Spotify → Uninstall), then
-install Spotify from the official installer:
-
-> **[Download SpotifySetup.exe](https://download.scdn.co/SpotifySetup.exe)**
-
-Open Spotify once and log in.
-
-**2. Run this in PowerShell.** Press `Win`, type `PowerShell`, press `Enter`, paste:
+Open **Windows PowerShell** as your regular user and paste this command.
+If you already downloaded the ZIP, extract it and double-click **instalar.bat** instead.
 
 ```
 irm https://raw.githubusercontent.com/realkayo/izify/main/install.ps1 | iex
 ```
 
-No admin rights needed. Spotify restarts with izify loaded.
+| What's installed | What Izify does |
+|---|---|
+| Spotify Desktop | Reuses your installation. |
+| No Spotify | Downloads the [official Spotify installer](https://www.spotify.com/download/windows/), checks its Spotify AB signature and starts setup. |
+| Microsoft Store version | Asks before removing Spotify for your Windows account. Press **Y** to switch to Desktop. Pressing Enter keeps the Store app and cancels setup if Desktop is missing. |
+| Both versions | Offers to remove the Store app. If you keep it, quit that app and use the Desktop shortcut. |
+
+Removing the Store app may erase its local settings and offline downloads.
+Izify checks the replacement before removal. If Spotify Setup fails after removal,
+finish installing Desktop and run Izify again. No administrator rights are needed.
 
 <p align="center">
   <img src="docs/screenshots/install.png" alt="izify installing in PowerShell" width="100%">
 </p>
 
-**3. That's it.** Open Spotify from its usual shortcut from now on.
-izify starts with Windows and loads into Spotify on its own.
+Spotify Desktop restarts when setup finishes. Sign in if prompted.
+From then on, use the Spotify shortcut. Izify starts with Windows.
+
+## Izify updates
+
+Install **2.5.0** once to enable update notices. Earlier versions need to run the
+installer again. The desktop monitor checks GitHub when Izify loads and every six
+hours while Spotify is open.
+
+- **Update** downloads the version shown and refreshes the panel. Keep Spotify open.
+  Settings, shortcut backups and plugin files stay in place.
+- **Ignore** hides only that version. Choose **Advanced → Check** to see it again.
+- If GitHub is unreachable, the installed version keeps working. Izify retries
+  after 30 minutes. Source checkouts use Git for updates.
 
 ## Spotify updates
 
@@ -68,6 +82,10 @@ notification bell. The panel opens on the right.
 |---|---|
 | **Themes** | Izify, Kuromi, Gaara, Ocean, Sunset, Pink, AMOLED, Light, Mist and Coffee, plus the stock Spotify look |
 | **Colors and style** | Change colors, the background and the look of the app yourself |
+| **Style → Player** | Preview separate playback and volume markers. Pick a built-in icon or upload an image. Set the size, bar thickness and colors. |
+| **Background** | Pick a gradient or wallpaper. Click a slider value to restore its default. |
+| **Undo and redo** | Use the header arrows to revisit up to 20 appearance changes. Ctrl+Z and Ctrl+Shift+Z work inside the panel outside text fields. |
+| **Light mode** | Use the footer switch to cut effects and hide decorative backgrounds without losing your settings. |
 | **Lyrics** | Bigger, focused lyrics view with theme markers |
 | **No ads** | Built-in Adblock: no audio ads, no banners, no breaks between songs |
 | **Plugins** | Turn plugins on and off, or load your own |
@@ -80,13 +98,15 @@ Your settings are saved on your PC only.
 izify uninstall
 ```
 
-This removes izify, its shortcuts and its auto-start. Spotify stays installed.
+This removes Izify and its auto-start, and restores Spotify shortcuts.
+Spotify Desktop stays installed. A removed Store app is not reinstalled.
 
 ## Troubleshooting
 
-**"Izify only works with Spotify from the official installer"**
-You have the Microsoft Store version. Uninstall it and install
-[SpotifySetup.exe](https://download.scdn.co/SpotifySetup.exe).
+**Spotify setup failed**
+Close Spotify and run the installer again in Windows PowerShell. If needed, install
+[Spotify Desktop](https://www.spotify.com/download/windows/) directly, then retry Izify.
+If Windows cannot verify the publisher, discard the download.
 
 **Spotify opened but izify didn't show up**
 Close Spotify fully (right-click the tray icon → Quit) and open it again from
@@ -100,6 +120,15 @@ text from the PowerShell window. Don't share files from your AppData folder.
 
 PowerShell 5.1 and the .NET that ships with Windows. No Node, no Python.
 
+- `instalar.bat -RemoveStoreSpotify` explicitly approves removing Store Spotify for the current account.
+- `-NoAutoStart` skips Spotify setup, shortcut changes and automatic startup.
+- `tools/spotify-setup.ps1` handles migration. `tools/auto-start.ps1` handles shortcuts, the launcher and monitoring.
+- `preparar-github.bat` builds a clean ZIP under `release/`. Attach the ZIP to a
+  GitHub Release. Keep generated archives, `dist/` and `release-manifest.json` out of Git.
+- Set `VERSION` to a higher `major.minor.patch` number when publishing a release on
+  `main`. Publish it together with the complete runtime. The updater reads the
+  version and the package from the same commit in `realkayo/izify`.
+
 ```powershell
 git clone https://github.com/realkayo/izify
 cd izify
@@ -109,6 +138,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -Watch
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\installer.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\installer.ps1 -RejectStore
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\installer.ps1 -MigrateStore
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\spotify-setup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\updates.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\headless.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\release.ps1
 ```
 
 The tests use fixtures and don't need a real Spotify.

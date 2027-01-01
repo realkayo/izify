@@ -11,14 +11,14 @@
   if (!M?.createPlugins || !assets?.css) throw new Error("Run run.ps1 to load the Izify bundle.");
   if (!M.themePresets || !M.createPersonalization) throw new Error('Restart the runner or update your install to load the new Izify themes.');
   const logs = M.createLogs(), log = logs.scoped("izify"), storage = M.createStorage(log);
-  let extras, themeEngine;
-  const performanceControl=M.createPerformance({storage,onChange:()=>{applyTheme();const input=panel?.querySelector('#performanceMode');if(input)input.value=performanceControl.api.getState().mode;}});
+  let extras, themeEngine, updates, syncMarkers, controls, outputs;
+  const performanceControl=M.createPerformance({storage,onChange:()=>{applyTheme();const input=panel?.querySelector('#performanceMode');if(input)input.checked=performanceControl.api.getState().mode==='light';syncControls();}});
   const plugins = M.createPlugins({ logs, storage, getIzify: () => window.izify, changed: () => extras?.renderPlugins() });
 
   /* ----------------------------- CONFIG ---------------------------------- */
   const CFG = {
-    discord: 'https://discord.gg/SEU-CONVITE', // <-- troque pelo seu convite
-    version: '2.4.0',
+    discord: 'https://discord.gg/', // <-- troque pelo seu convite
+    version: assets.version,
     storageKey: 'izify:config:v2',
     welcomeKey: 'izify:welcome-dismissed',
     loadTimeout: 30000, // tempo máx. esperando o Spotify carregar
@@ -54,12 +54,7 @@
 
   const isHex = (v) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
   const normHex = (v) => (v.length === 4 ? '#' + [...v.slice(1)].map((c) => c + c).join('') : v).toLowerCase();
-  const hex2rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-  const lum = (h) => {
-    const [r, g, b] = hex2rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const onColor = (h) => (lum(h) > 0.179 ? '#121212' : '#ffffff');
+  const onColor = M.themeOnColor;
 
   function waitFor(cond, timeout, step = 250) {
     return new Promise((res) => {
@@ -106,7 +101,14 @@
   }
   let themeFrame, themeTimer;
   function flushTheme(){cancelAnimationFrame(themeFrame);themeFrame=null;clearTimeout(themeTimer);themeTimer=null;if(!dead)applyTheme();}
-  function commit() { migratePreferences(); if (!themeFrame&&!themeTimer) {themeFrame=requestAnimationFrame(flushTheme);themeTimer=setTimeout(flushTheme,80);} clearTimeout(saveTimer); saveTimer = setTimeout(save, 250); extras?.syncFont(); }
+  function commit() {
+    if (!themeFrame && !themeTimer) {
+      themeFrame = requestAnimationFrame(flushTheme);
+      themeTimer = setTimeout(flushTheme,80);
+    }
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save,250);
+  }
 
   /* ------------------------------ THEME ---------------------------------- */
   function styleTag(id) {
@@ -168,7 +170,8 @@
 
   function toast(msg) {
     if (!layer) return;
-    const t = el('<div class="toast"></div>'); t.textContent = msg;
+    layer.querySelector('.toast')?.remove();
+    const t = el('<div class="toast" role="status"></div>'); t.textContent = msg;
     layer.appendChild(t);
     requestAnimationFrame(() => t.classList.add('show'));
     setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2600);
@@ -221,8 +224,8 @@
 </div></div>`;
   const rangeRow = (path, label, min, max, unit, step = 1) => `
 <div class="row"><label>${label}</label><div class="ctl">
-  <input type="range" min="${min}" max="${max}" step="${step}" data-path="${path}" data-type="num">
-  <span class="out" data-out="${path}" data-unit="${unit}"></span>
+  <input type="range" aria-label="${label}" min="${min}" max="${max}" step="${step}" data-path="${path}" data-type="num">
+  <button class="out" title="Reset ${label}" aria-label="Reset ${label}" data-out="${path}" data-unit="${unit}"></button>
 </div></div>`;
   const areaRow = (path, label) => `
 <div class="row"><label>${label}</label><div class="ctl">
@@ -233,10 +236,59 @@
   const chkRow = (path, label) => `<label class="chk"><input type="checkbox" data-path="${path}"> ${label}</label>`;
   const selRow = (path, label, opts) => `
 <div class="row"><label>${label}</label><div class="ctl">
-  <select data-path="${path}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
+  <select aria-label="${label}" data-path="${path}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
 </div></div>`;
-  const FONTS = ['Segoe UI', 'Arial', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia', 'Times New Roman', 'Consolas', 'Courier New', 'Comic Sans MS', 'Impact', 'Calibri', 'Cambria'];
+  const artwork = {
+    plain: ['Plain', '#26262a'], dusk: ['Dusk', '#ff975b', '#4b1b62'],
+    tide: ['Tide', '#238cab', '#151838'], aurora: ['Aurora', '#60daa1', '#423486'],
+    kuromi: ['Kuromi'], gaara: ['Gaara']
+  };
+  function artworkButtons() {
+    return Object.entries(artwork).map(([id,[label,a,b]]) => {
+      const fill = b ? `linear-gradient(145deg,${a},${b})` : a || `url("${M.characterAsset(id,'wallpaper')}")`;
+      return `<button data-art="${id}"><i style='background-image:${a && !b ? 'none' : fill}'></i>${label}</button>`;
+    }).join('');
+  }
+  const lines = {
+    cores:'M12 3a9 9 0 1 0 0 18c4 0 0-5 4-5h1a5 5 0 0 0 5-5c0-5-5-8-10-8ZM7 12h.2M10 8h.2M15 8h.2M18 12h.2',
+    fundo:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 17l6-6 5 5 3-3 4 4M16 8h.2',
+    estilo:'M3 7h3m4 0h11M3 17h11m4 0h3M6 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0m8 10a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+    plugins:'M8 3v5m8-5v5M5 8h14v2a7 7 0 0 1-14 0zM12 17v4',
+    avancado:'M8 6l-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',
+    dev:'M4 5l7 7-7 7m9-1h7', undo:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
+    redo:'M15 5l6 6-6 6m6-6H10a6 6 0 0 0-6 6v2',
+    refresh:'M20 5v6h-6m6 0a8 8 0 1 0-1 6'
+  };
+  const icon = key => `<svg class="stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="${lines[key]}"/></svg>`;
 
+  // Appearance history keeps large image strings shared and coalesces slider drags.
+  const undo = [], redo = [];
+  let lastEdit = '', editTime = 0;
+  function snapshot() {
+    const {colors,areas,bg,decor,style,preset,css} = state;
+    return {preset,css,colors:{...colors},areas:{...areas},bg:{...bg},decor:{...decor},style:{...style}};
+  }
+  function checkpoint(key = '') {
+    const now = performance.now();
+    if (!key || key !== lastEdit || now - editTime > 650) {
+      undo.push(snapshot());
+      if (undo.length > 20) undo.shift();
+    }
+    lastEdit = key; editTime = now;
+    redo.length = 0;
+  }
+  function restore(from,to) {
+    if (!from.length) return;
+    lastEdit = '';
+    to.push(snapshot());
+    Object.assign(state,from.pop());
+    syncControls(); commit();
+  }
+  function change(values) {
+    checkpoint();
+    for (const [path,value] of Object.entries(values)) set(path,value);
+    syncControls(); commit();
+  }
   function buildPanel() {
     ensureHost();
     const presetsHtml = Object.entries(PRESETS).map(([k, p]) => `
@@ -246,18 +298,21 @@
 
     panel = el(`
 <div class="panel" id="panel" role="dialog" aria-label="Izify">
-  <div class="ph"><div class="pt"><pre class="ascii-mini" aria-hidden="true">${escHtml(assets.logo)}</pre>Izify</div><button class="x" id="px" aria-label="Close">${svg(I.close)}</button></div>
-  <div class="tabs">
-    <button class="tab on" data-t="cores">Colors</button>
-    <button class="tab" data-t="fundo">Background</button>
-    <button class="tab" data-t="estilo">Style</button>
-    <button class="tab" data-t="plugins">Plugins</button>
-    <button class="tab" data-t="dev" hidden>Dev</button>
-    <button class="tab" data-t="avancado">Advanced</button>
+  <div class="ph">
+    <div class="pt"><pre class="ascii-mini" aria-hidden="true">${escHtml(assets.logo)}</pre>Izify</div>
+    <div class="panel-tools">
+      <button id="undo" class="x" title="Undo appearance change" aria-label="Undo" disabled>${icon('undo')}</button>
+      <button id="redo" class="x" title="Redo appearance change" aria-label="Redo" disabled>${icon('redo')}</button>
+      <button class="x" id="px" aria-label="Close">${svg(I.close)}</button>
+    </div>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Settings">
+    ${Object.entries({cores:'Colors',fundo:'Background',estilo:'Style',plugins:'Plugins',dev:'Dev',avancado:'Advanced'}).map(([id,label])=>
+      `<button class="tab${id==='cores'?' on':''}" data-t="${id}" role="tab" aria-selected="${id==='cores'}" tabindex="${id==='cores'?0:-1}" ${id==='dev'?'hidden':''}>${icon(id)}${label}</button>`).join('')}
   </div>
   <div class="body">
     <section data-tab="cores" class="on">
-      <div class="h">Themes</div>
+      <div class="section-title"><h2>Themes</h2><button class="link" id="profilesJump">My profiles</button></div>
       <div class="theme-preview" id="themePreview" aria-label="Theme color preview"><div class="preview-cover" aria-hidden="true">♫</div><div class="preview-track"><strong>Your Spotify, your way</strong><span id="themeCaption">Spotify</span><div class="preview-progress"><i></i></div></div><span class="preview-play" aria-hidden="true">▶</span></div>
       <div class="presets">${presetsHtml}</div>
       <p class="hint">Each theme sets colors, background and shape. Tweak anything below and save it as a profile.</p>
@@ -296,10 +351,12 @@
     </section>
 
     <section data-tab="fundo">
-      <div class="h">Background image</div>
-      <input class="txt" id="bgUrl" placeholder="Paste an image URL (https://...)" spellcheck="false">
+      <div class="section-title"><h2>Background</h2><button id="filterReset" class="link">Reset filters</button></div>
+      <div class="art-grid">${artworkButtons()}</div>
+      <div id="lightHint" class="hint" hidden>Light mode hides backgrounds. Switch to Full below to see your changes.</div>
+      <input class="txt" id="bgUrl" placeholder="Paste an image URL" aria-label="Image URL" spellcheck="false">
       <div class="acts">
-        <button class="btn ghost sm" id="bgUpload">Choose from your PC</button>
+        <button class="btn ghost sm" id="bgUpload">Upload image</button>
         <button class="btn ghost sm" id="bgClear">Remove</button>
       </div>
       <input type="file" id="bgFile" accept="image/*" hidden>
@@ -315,7 +372,7 @@
       ${rangeRow('bg.panelOpacity', 'Opacity', 20, 100, '%')}
       ${rangeRow('bg.glass', 'Glass (blur)', 0, 40, 'px')}
       <div class="hint">Lower the opacity to let the background show through. Glass blurs what sits behind the panels.</div>
-      <div class="h">Gradient (used when there is no image)</div>
+      <div class="h">Gradient</div>
       ${chkRow('bg.gradient', 'Use gradient')}
       ${colorRow('bg.g1', 'Start color')}
       ${colorRow('bg.g2', 'End color')}
@@ -323,10 +380,15 @@
       <div class="h">Background details</div>
       ${selRow('bg.pattern', 'Pattern', [['none','None'],['kuromi','Kuromi · skulls and stars'],['stars','Stars'],['dots','Dots']])}
       ${rangeRow('bg.patternOpacity', 'Strength', 0, 60, '%')}
-      ${selRow('decor.wallpaper','Special background',[['none','None'],['kuromi','Kuromi · black'],['gaara','Gaara · sunset']])}
     </section>
 
     <section data-tab="estilo">
+      ${M.markerPanel}
+      ${selRow('decor.volumeHandle','Volume marker',[['match','Theme pair'],...Object.entries(M.markerNames)])}
+      ${rangeRow('decor.markerSize','Marker size',12,36,'px')}
+      ${rangeRow('style.progressHeight','Bar thickness',2,10,'px')}
+      ${areaRow('areas.progress','Playback color')}
+      ${areaRow('areas.volume','Volume color')}
       <div class="h">Text</div>
       ${M.panelSections.fonts}
       ${rangeRow('style.letterSpacing', 'Letter spacing', -1, 4, 'px', 0.1)}
@@ -338,10 +400,8 @@
       ${rangeRow('style.buttonRound', 'Button corners', 0, 32, 'px')}
       ${rangeRow('style.gapSize', 'Gap between panels', 0, 20, 'px')}
       ${rangeRow('style.rowHeight', 'Track row height', 40, 80, 'px')}
-      ${rangeRow('style.progressHeight', 'Bar thickness', 2, 10, 'px')}
       <div class="h">Special theme</div>
       ${selRow('decor.icon','Izify icon',[['none','Palette'],['kuromi','Kuromi head'],['gaara','Gaara · 愛 seal']])}
-      ${selRow('decor.progressHandle','Progress marker',[['none','Original'],['kuromi','Kuromi head'],['gaara','Gaara · 愛 seal']])}
       <div id="gaaraFeatures" class="gaara-options" hidden>
       <div class="h">Gaara · Sand Art</div>
       <p class="hint">The 愛 seal, dunes and Sunagakure nights. Little Kazekage keeps you company while you listen.</p>
@@ -361,9 +421,12 @@
     <section data-tab="plugins">${M.panelSections.plugins}</section>
     <section data-tab="dev">${M.panelSections.dev}</section>
     <section data-tab="avancado">
-      <div class="h">Performance</div>
-      <label class="row"><span>Render mode</span><select id="performanceMode"><option value="normal">Full</option><option value="light">Light</option></select></label>
-      <p class="hint">Light keeps the palette and icons, and turns off decorative backgrounds, glass, shadows and animations. It also pauses decorative videos and prefers audio when Spotify offers it.</p>
+      <div class="section-title"><h2>Izify updates</h2></div>
+      <div class="update-row"><div><strong>Version ${CFG.version}</strong><p id="updateStatus" role="status">Checks automatically every 6 hours.</p></div>
+        <button id="updateCheck" class="btn ghost sm">${icon('refresh')}Check</button></div>
+      <div class="h">Keyboard</div>
+      <div class="row">Toggle panel <kbd>Ctrl + Shift + I</kbd></div>
+      <div class="row">Close panel <kbd>Esc</kbd></div>
       <div class="h">Custom CSS</div>
       <textarea data-path="css" spellcheck="false" placeholder="/* your CSS here */"></textarea>
       <div class="h">Custom JavaScript</div>
@@ -384,23 +447,83 @@
     </section>
   </div>
   <div class="pf">
-    <button class="link" id="reset">Reset to default</button>
+    <label class="mode-switch" title="Reduce effects and hide backgrounds to save resources"><input type="checkbox" id="performanceMode"><i></i>Light mode</label>
+    <button class="link" id="reset" title="Reset appearance, including custom CSS">Reset</button>
     <button class="hint version" id="izifyVersion">Izify · v${CFG.version}</button>
   </div>
 </div>`);
     layer.appendChild(panel);
 
     const q = (s) => panel.querySelector(s);
-    q('#performanceMode').value=performanceControl.api.getState().mode;
-    q('#performanceMode').addEventListener('change',e=>performanceControl.api.setMode(e.target.value));
+    controls = [...panel.querySelectorAll('[data-path]')];
+    outputs = [...panel.querySelectorAll('[data-out]')];
+    for (const input of controls) {
+      const label = input.closest('.row')?.querySelector('label');
+      if (label && !input.hasAttribute('aria-label')) input.setAttribute('aria-label',label.textContent);
+    }
+    updates = M.createUpdates({panel,layer,version:CFG.version,save,toast});
+    syncMarkers = M.createMarkerPicker(panel,{change,toast});
+    q('#performanceMode').checked = performanceControl.api.getState().mode === 'light';
+    q('#performanceMode').onchange = e => performanceControl.api.setMode(e.target.checked ? 'light' : 'normal');
+    q('#undo').onclick = () => restore(undo,redo);
+    q('#redo').onclick = () => restore(redo,undo);
+    panel.addEventListener('keydown', e => {
+      if (!e.ctrlKey || e.target.matches('input,textarea,select,[contenteditable]') || e.target.closest('[data-tab="plugins"]')) return;
+      if (e.key.toLowerCase() !== 'z') return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.shiftKey) restore(redo,undo);
+      else restore(undo,redo);
+    });
+    q('#profilesJump').onclick = () => q('#profName').focus();
+    q('#profName').onkeydown = e => { if (e.key === 'Enter') q('#profSave').click(); };
+    q('#playerReset').onclick = () => {
+      const base = PRESETS[state.preset] || DEFAULTS;
+      change({'decor.progressHandle':base.decor.progressHandle,'decor.volumeHandle':'match',
+        'decor.markerSize':base.decor.markerSize,'style.progressHeight':base.style.progressHeight,
+        'areas.progress':'','areas.volume':''});
+    };
+    q('#filterReset').onclick = () => change({'bg.blur':0,'bg.dim':35,'bg.brightness':100,'bg.saturate':100});
+    outputs.forEach(button => button.onclick = () => {
+      const path = button.dataset.out, [group,key] = path.split('.');
+      change({[path]:DEFAULTS[group][key]});
+    });
+    panel.querySelectorAll('[data-art]').forEach(button => button.onclick = () => {
+      const id = button.dataset.art, [,a,b] = artwork[id];
+      const values = {'bg.image':'','bg.gradient':!!b,'decor.wallpaper':a?'none':id,'bg.pattern':'none'};
+      if (b) Object.assign(values,{'bg.g1':a,'bg.g2':b,'bg.gAngle':145});
+      if (id !== 'plain' && state.bg.panelOpacity === 100) values['bg.panelOpacity'] = 65;
+      change(values);
+    });
 
-    /* abas */
-    panel.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
-      if (t.dataset.t === 'dev' && !devUnlocked) return;
-      panel.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
-      panel.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.dataset.tab === t.dataset.t));
-      panel.querySelector(".body").scrollTop = 0; extras?.activate(t.dataset.t);
-    }));
+    const tabs = [...panel.querySelectorAll('.tab')], body = q('.body'), positions = {};
+    for (const tab of tabs) {
+      const id = tab.dataset.t, page = q('[data-tab="' + id + '"]');
+      page.id = 'page-' + id; tab.id = 'tab-' + id;
+      tab.setAttribute('aria-controls', page.id);
+      page.setAttribute('role','tabpanel'); page.setAttribute('aria-labelledby',tab.id);
+      tab.onclick = () => {
+        if (tab.hidden || (id === 'dev' && !devUnlocked)) return;
+        const prior = q('.tab.on');
+        positions[prior.dataset.t] = body.scrollTop;
+        for (const other of tabs) {
+          const selected = other === tab;
+          other.classList.toggle('on',selected);
+          other.setAttribute('aria-selected',String(selected));
+          other.tabIndex = selected ? 0 : -1;
+        }
+        panel.querySelectorAll('[data-tab]').forEach(s => s.classList.toggle('on',s === page));
+        extras?.activate(id);
+        body.scrollTop = positions[id] || 0;
+      };
+    }
+    q('.tabs').onkeydown = e => {
+      const visible = tabs.filter(t=>!t.hidden);
+      const offset = {ArrowLeft:-1,ArrowRight:1}[e.key];
+      if (!offset) return;
+      e.preventDefault(); e.stopPropagation();
+      const next = visible[(visible.indexOf(e.target)+offset+visible.length)%visible.length];
+      next.click(); next.focus();
+    };
     q('#izifyVersion').addEventListener('click', () => {
       if (devUnlocked || ++devClicks < 10) return;
       devUnlocked = true;
@@ -419,11 +542,24 @@
         if (!isHex(v)) return;
         v = normHex(v);
       }
+      if (!path.startsWith('js.')) checkpoint(path);
       set(path, v);
       if (path.startsWith('colors.')) state.preset = 'custom';
-      if (path === 'bg.gradient' && v && state.bg.panelOpacity === 100) state.bg.panelOpacity = 70; // deixa o gradiente visível
-      syncControls();
+      if (path === 'bg.gradient' && v) {
+        state.bg.image = ''; state.decor.wallpaper = 'none';
+        if (state.bg.panelOpacity === 100) state.bg.panelOpacity = 70;
+      }
+      if (t.type === 'range') {
+        // Only the active control and its preview change during a drag.
+        syncRange(t);
+        syncMarkers(state);
+        q('#undo').disabled = false;
+        q('#redo').disabled = true;
+      } else syncControls();
       commit();
+    });
+    panel.addEventListener('change', e => {
+      if (e.target.type === 'range' && e.target.dataset.path) syncControls();
     });
 
     /* presets */
@@ -431,7 +567,7 @@
       applyPreset(b.dataset.preset);
     }));
     let importedSchemes = {};
-    const useScheme = () => { const scheme=importedSchemes[q('#themeScheme').value];if(!scheme)return;Object.assign(state.colors,scheme.colors);Object.assign(state.areas,scheme.areas);state.preset='custom';syncControls();commit();toast('Palette applied. Adjust the shape in the Style tab.'); };
+    const useScheme = () => { const scheme=importedSchemes[q('#themeScheme').value];if(!scheme)return;checkpoint();Object.assign(state.colors,scheme.colors);Object.assign(state.areas,scheme.areas);state.preset='custom';syncControls();commit();toast('Palette applied. Adjust the shape in the Style tab.'); };
     q('#themeImport').addEventListener('click',()=>q('#themeFile').click());
     q('#themeFile').addEventListener('change',async e=>{
       const file=e.target.files[0];if(!file)return;
@@ -476,7 +612,8 @@
     });
     q('#cfgImport').addEventListener('click', () => {
       try {
-        state = merge(clone(DEFAULTS), JSON.parse(q('#cfgJson').value));
+        const imported = JSON.parse(q('#cfgJson').value);
+        checkpoint(); state = merge(clone(DEFAULTS), imported); migratePreferences();
         // segurança: JS importado nunca roda sozinho
         const hadJs = !!(state.js && state.js.code);
         state.js.autorun = false;
@@ -486,15 +623,17 @@
     });
 
     q('#reset').addEventListener('click', () => {
-      state = clone(DEFAULTS);
-      syncControls(); commit(); toast('Everything reset');
+      checkpoint();
+      const {js} = state;
+      state = {...clone(DEFAULTS),js};
+      syncControls(); commit(); toast('Appearance reset');
     });
     q('#px').addEventListener('click', closePanel);
 
     /* áreas (×), perfis e seletor */
     panel.addEventListener('click', (e) => {
       const clr = e.target.closest('[data-clear]');
-      if (clr) { set(clr.dataset.clear, ''); syncControls(); commit(); return; }
+      if (clr) { change({[clr.dataset.clear]:''}); return; }
       const ld = e.target.closest('[data-pload]');
       if (ld) { applyProfile(ld.dataset.pload); return; }
       const dl = e.target.closest('[data-pdel]');
@@ -503,24 +642,42 @@
     q('#profSave').addEventListener('click', () => saveProfile(q('#profName').value));
     renderProfiles();
 
-    extras = M.createPanelExtras({ panel, logs, plugins, storage, assets, toast, getState: () => state, setFont: (font) => { set('style.font',font);commit(); }, isOpen: () => panelOpen });
+    extras = M.createPanelExtras({ panel, logs, plugins, storage, assets, toast, getState: () => state, setFont: font => change({'style.font':font}), isOpen: () => panelOpen });
     syncControls();
   }
 
+  function syncRange(input) {
+    const value = get(input.dataset.path);
+    const pct = 100 * (value - Number(input.min)) / (Number(input.max) - Number(input.min));
+    input.style.setProperty('--value',pct + '%');
+    const output = input.nextElementSibling;
+    const text = value + output.dataset.unit;
+    if (output.textContent !== text) output.textContent = text;
+  }
   function syncControls() {
     migratePreferences();
-    if (!shadow) return;
+    if (!panel || !controls) return;
+    syncMarkers(state);
+    panel.querySelector('#undo').disabled = !undo.length;
+    panel.querySelector('#redo').disabled = !redo.length;
+    panel.querySelector('#lightHint').hidden = !M.isLightMode();
+    panel.querySelectorAll('[data-art]').forEach(button => {
+      const id = button.dataset.art, [,a,b] = artwork[id];
+      const active = !state.bg.image && (b ? state.bg.gradient && state.bg.g1 === a && state.bg.g2 === b :
+        id === 'plain' ? !state.bg.gradient && state.decor.wallpaper === 'none' && state.bg.pattern === 'none' : state.decor.wallpaper === id);
+      button.setAttribute('aria-pressed',String(active));
+    });
     const active = shadow.activeElement;
     const gaaraFeatures=shadow.querySelector('#gaaraFeatures');if(gaaraFeatures)gaaraFeatures.hidden=M.themeCharacter(state)!=='gaara';
-    shadow.querySelectorAll('[data-path]').forEach((n) => {
-      if (n === active) return;
+    controls.forEach((n) => {
+      if (n.type === 'range') syncRange(n);
+      if (n === active && (n.type === 'text' || n.tagName === 'TEXTAREA')) return;
       if (n.type === 'checkbox') { n.checked = !!get(n.dataset.path); return; }
       let v = get(n.dataset.path);
       if (v === undefined) return;
-      if (n.type === 'color' && !v) v = state.colors.panel; // área em "auto": mostra a cor do painel
+      if (n.type === 'color' && !v) v = ['areas.volume','areas.progress'].includes(n.dataset.path) ? state.colors.accent : state.colors.panel;
       if (n.value !== String(v)) n.value = v;
     });
-    shadow.querySelectorAll('[data-out]').forEach((n) => { n.textContent = get(n.dataset.out) + n.dataset.unit; });
     shadow.querySelectorAll('.preset').forEach((n) => n.classList.toggle('on', n.dataset.preset === state.preset));
     extras?.syncFont();
     const preview=shadow.querySelector('#themePreview');
@@ -534,13 +691,16 @@
     const u = shadow.querySelector('#bgUrl');
     if (u && u !== active) u.value = state.bg.image.startsWith('data:') ? '' : state.bg.image;
     const st = shadow.querySelector('#bgState');
-    if (st) st.textContent = state.bg.image ? (state.bg.image.startsWith('data:') ? 'Local image applied.' : 'Image from URL applied.') : 'No background image.';
+    const source = state.bg.image ? (state.bg.image.startsWith('data:') ? 'Local image' : 'Image from URL')
+      : artwork[state.decor.wallpaper]?.[0] || (state.bg.gradient ? 'Gradient' : 'Solid color');
+    if (st) st.textContent = source;
+    panel.querySelector('#bgClear').disabled = !state.bg.image && state.decor.wallpaper === 'none' && !state.bg.gradient;
   }
 
   function setBg(url) {
-    set('bg.image',url);
-    if (url && state.bg.panelOpacity === 100) state.bg.panelOpacity = 70; // deixa a imagem visível
-    syncControls(); commit();
+    if (url && !/^(https?:\/\/|data:image\/)/i.test(url)) { toast('Enter a valid image URL'); return; }
+    change({'bg.image':url,'decor.wallpaper':'none','bg.gradient':false,
+      'bg.panelOpacity':url && state.bg.panelOpacity === 100 ? 70 : state.bg.panelOpacity});
   }
 
   function loadImageFile(file) {
@@ -563,18 +723,21 @@
   let devClicks = 0, devUnlocked = false;
   function applyPreset(id) {
     const preset=PRESETS[id];if(!preset)throw new Error('Tema desconhecido.');
+    checkpoint();
+    const markerImage = state.decor.markerImage;
     state.preset=id;
     for(const key of ['colors','areas','bg','style','decor']) state[key]=clone(preset[key]);
+    state.decor.markerImage = markerImage;
     syncControls();commit();
   }
   function openPanel(page) {
     if (page === 'dev' && !devUnlocked) return;
-    if (!panel) buildPanel(); panelOpen = true; panel.classList.add('open');
+    if (!panel) buildPanel(); panelOpen = true; panel.classList.add('open'); updates?.place();
     if (btn) btn.dataset.open = 'true';
     if (typeof page === 'string') panel.querySelector('[data-t="' + page.replace(/[^a-z]/g, '') + '"]')?.click();
     extras?.renderLogs();
   }
-  function closePanel() { panelOpen = false; if (panel) panel.classList.remove('open'); if (btn) btn.dataset.open = 'false'; }
+  function closePanel() { panelOpen = false; if (panel) panel.classList.remove('open'); updates?.place(); if (btn) btn.dataset.open = 'false'; }
   function togglePanel() { panelOpen ? closePanel() : openPanel(); }
 
   /* ------------------------------ PERFIS --------------------------------- */
@@ -607,6 +770,7 @@
   function applyProfile(name) {
     const snap = loadProfiles()[name];
     if (!snap) return;
+    checkpoint();
     const keepJs = state.js;
     state = merge(clone(DEFAULTS), snap);
     state.js = keepJs;
@@ -712,6 +876,7 @@
     clearTimeout(topbarTimer);
     performanceControl.destroy();
     themeEngine?.destroy();
+    updates?.destroy();
     extras?.destroy();
     await plugins.destroy();
     await storage.close();

@@ -20,7 +20,7 @@ function Get-IzifySpotifyInstallation {
             try { $version = (Get-Item -LiteralPath $SpotifyPath).VersionInfo.ProductVersion } catch {}
         }
     } elseif ((Get-Command Get-AppxPackage -ErrorAction SilentlyContinue) -and (Get-AppxPackage -Name 'SpotifyAB.SpotifyMusic' -ErrorAction SilentlyContinue)) {
-        # Detection is only for a clear rejection. No Store executable is launched.
+        # Only the installer can offer to replace the Store client.
         $kind = 'store'; $label = 'Spotify from the Microsoft Store (not supported)'
     }
     [pscustomobject]@{Kind=$kind; Label=$label; Path=$SpotifyPath; Version=$version}
@@ -30,7 +30,7 @@ function Assert-IzifySpotifyDesktop {
     param([string]$SpotifyPath)
     $installation = Get-IzifySpotifyInstallation -SpotifyPath $SpotifyPath
     if ($installation.Kind -ne 'desktop' -or -not $installation.Path -or -not (Test-Path -LiteralPath $installation.Path -PathType Leaf) -or [IO.Path]::GetFileName($installation.Path) -ine 'Spotify.exe') {
-        throw 'Izify only works with Spotify from the official installer, not the Microsoft Store version. Uninstall the Store app, then install: https://download.scdn.co/SpotifySetup.exe'
+        throw 'Izify requires Spotify Desktop. Run the Izify installer again for automatic setup, or download https://download.scdn.co/SpotifySetup.exe'
     }
     return $installation
 }
@@ -75,7 +75,15 @@ function Build-IzifyLauncher {
     $output = Join-Path $Root 'Izify.Launcher.exe'
     $temporary = Join-Path $Root ('launcher-' + [Guid]::NewGuid().ToString('N') + '.exe')
     try {
-        Add-Type -Path (Join-Path $Root 'tools/launcher.cs') -OutputAssembly $temporary -OutputType WindowsApplication
+        $source = Join-Path $Root 'tools/launcher.cs'
+        if ($PSVersionTable.PSEdition -eq 'Core') {
+            # PowerShell 7 Add-Type cannot emit a Windows GUI application.
+            $compiler = Join-Path $env:SystemRoot 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
+            & $compiler /nologo /target:winexe "/out:$temporary" $source
+            if ($LASTEXITCODE -ne 0) { throw 'Launcher compilation failed. Run instalar.bat in the extracted ZIP.' }
+        } else {
+            Add-Type -Path $source -OutputAssembly $temporary -OutputType WindowsApplication
+        }
         Move-Item -LiteralPath $temporary -Destination $output -Force
     } finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force } }
 }
@@ -205,6 +213,7 @@ function Invoke-IzifyMonitor {
         if (-not $owned) { return }
         $seenAt = $null; $notified = $false; $failures = 0; $lastFailure = ''; $retryAfter = [DateTime]::MinValue
         $bundle = ''; $signature = ''; $loadedTarget = ''; $spotifyKind = ''
+        $nextSourceCheck = [DateTime]::MinValue
         while ($true) {
             try {
                 $processes = @(Get-Process -Name Spotify -ErrorAction SilentlyContinue)
@@ -231,15 +240,26 @@ function Invoke-IzifyMonitor {
                             Write-IzifyMonitorStatus -Root $Root -State 'waiting-for-debugger' -Message $message -Kind $spotifyKind
                         } elseif ($action -eq 'Attach' -and [DateTime]::UtcNow -ge $retryAfter) {
                             $seenAt = [DateTime]::UtcNow
-                            $ready = (Invoke-IzifyExpression $target.webSocketDebuggerUrl '!!document.documentElement && !!document.body') -eq $true
-                            if (-not $ready) { Start-Sleep -Milliseconds 500; continue }
-                            $currentSignature = Get-SourceSignature -Root $Root
-                            if ($signature -ne $currentSignature) { $bundle = Get-IzifyBundle -Root $Root; $signature = $currentSignature; $loadedTarget = ''; $failures = 0 }
-                            $present = $false
-                            if ($loadedTarget -eq $target.id) {
-                                $present = (Invoke-IzifyExpression $target.webSocketDebuggerUrl 'window.__spotifyJsRunner === true && !!window.izify') -eq $true
+                            $state = Get-IzifyPageState $target.webSocketDebuggerUrl
+                            if ($state -eq 'loading') { Start-Sleep -Milliseconds 500; continue }
+                            if ($script:IzifyUpdater.Reload) {
+                                . (Join-Path $Root 'tools/bundle.ps1')
+                                $script:IzifyUpdater.Reload = $false
+                                $loadedTarget = ''
+                                $signature = ''
                             }
-                            if (-not $present) {
+                            # Detect page reloads immediately. Poll files less often in the installed monitor.
+                            if ($loadedTarget -ne $target.id -or $state -ne 'loaded' -or $seenAt -ge $nextSourceCheck) {
+                                $currentSignature = Get-SourceSignature -Root $Root
+                                if ($signature -ne $currentSignature) {
+                                    $bundle = Get-IzifyBundle -Root $Root
+                                    $signature = $currentSignature
+                                    $loadedTarget = ''
+                                    $failures = 0
+                                }
+                                $nextSourceCheck = $seenAt.AddSeconds(15)
+                            }
+                            if ($loadedTarget -ne $target.id -or $state -ne 'loaded') {
                                 Invoke-IzifyExpression $target.webSocketDebuggerUrl $bundle | Out-Null
                                 $loadedTarget = $target.id
                                 Write-IzifyMonitorStatus -Root $Root -State 'loaded' -Message 'Izify loaded. Playback untouched.' -Kind $spotifyKind

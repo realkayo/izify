@@ -10,10 +10,8 @@ $tokens=$null;$errors=$null
 $tree=[Management.Automation.Language.Parser]::ParseFile((Join-Path $ProjectDirectory 'install.ps1'),[ref]$tokens,[ref]$errors)
 $assignment=$tree.Find({param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left -is [Management.Automation.Language.VariableExpressionAst] -and $node.Left.VariablePath.UserPath -eq 'files'},$true)
 $runtime=@($assignment.Right.Expression.SafeGetValue())
-$extra=@('install.ps1','instalar.bat','preparar-github.bat','tools/prepare-release.ps1','docs/README-release.md','docs/release.gitignore',
- 'tests/auto-start.ps1','tests/download.ps1','tests/fixture.html','tests/gaara-preview.js','tests/gaara.js',
- 'tests/headless.ps1','tests/installer-fixture.ps1','tests/installer.ps1','tests/smoke.ps1','tests/uninstall.ps1','tests/release.ps1')
-foreach($name in @($runtime+$extra)){
+$sources=& (Join-Path $ProjectDirectory 'tools/prepare-release.ps1') -ProjectRoot $ProjectDirectory -ListFiles
+foreach($name in $sources){
     $target=Join-Path $fixture $name;[void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
     Copy-Item -LiteralPath (Join-Path $ProjectDirectory $name) -Destination $target
 }
@@ -37,13 +35,15 @@ foreach($name in @('.env','spotify-shortcuts.json','auto-start.log','izify-insta
 foreach($file in Get-ChildItem -LiteralPath $first.github -Recurse -File -Force){
     Assert-Release (-not [IO.File]::ReadAllText($file.FullName).Contains($secret)) ('Private sentinel shipped: '+$file.Name)
 }
-foreach($name in @('instalar.bat','install.ps1','dist/izify.bundle.js','src/core/gaara.js','assets/themes/gaara/seal.svg')){
+foreach($name in @('instalar.bat','install.ps1','preparar-github.bat','tools/spotify-setup.ps1','tests/spotify-setup.ps1','dist/izify.bundle.js','src/core/gaara.js','assets/themes/gaara/seal.svg')){
     Assert-Release (Test-Path -LiteralPath (Join-Path $first.github $name) -PathType Leaf) ('Release missing: '+$name)
 }
 . (Join-Path $first.github 'tools/bundle.ps1')
 Assert-Release ([IO.File]::ReadAllText((Join-Path $first.github 'dist/izify.bundle.js'),$utf8) -eq (Get-IzifyBundle -Root $first.github)) 'Shipped bundle must match only the staged sources.'
 $ignore=[IO.File]::ReadAllText((Join-Path $first.github '.gitignore'))
-Assert-Release ($ignore.Contains('!dist/izify.bundle.js') -and $ignore.Contains('spotify-shortcuts.json')) 'Release ignore rules must permit bundle and exclude local state.'
+foreach ($rule in @('release/','/dist/','/release-manifest.json','*.zip','spotify-shortcuts.json')) {
+    Assert-Release ($rule -in ($ignore -split '\r?\n')) "Missing ignore rule for $rule"
+}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive=[IO.Compression.ZipFile]::OpenRead($first.zip)
 try{Assert-Release (@($archive.Entries|Where-Object {$_.FullName -eq 'instalar.bat'}).Count -eq 1) 'ZIP must contain the installer at its root.'}finally{$archive.Dispose()}

@@ -19,9 +19,14 @@ window.nativeAppearanceBeforeIzify=window.captureNativeAppearance();
 '@ | Out-Null
 Write-Host (Eval-Test (Get-IzifyBundle -Root $root))
 Start-Sleep -Milliseconds 300
-function Save-Shot([string]$Name) {
+function Save-Shot([string]$Name, [string]$Selector) {
     Start-Sleep -Milliseconds 200
-    $shot = Invoke-IzifyCdp $endpoint 'Page.captureScreenshot' @{ format='png' } -Connection $session
+    $argsShot = @{format='png'}
+    if ($Selector) {
+        $box = Eval-Test "(()=>{const r=document.querySelector('#izify-host').shadowRoot.querySelector('$Selector').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()"
+        $argsShot.clip = @{x=$box.x;y=$box.y;width=$box.w;height=$box.h;scale=2}
+    }
+    $shot = Invoke-IzifyCdp $endpoint 'Page.captureScreenshot' $argsShot -Connection $session
     $dest = Join-Path $root ".test-artifacts/compact/$Name.png"
     [IO.File]::WriteAllBytes($dest, [Convert]::FromBase64String($shot.data))
 }
@@ -265,6 +270,21 @@ if ($NativeCss) {
 Eval-Test "izify.open('cores')" | Out-Null
 Eval-Test "document.querySelector('#izify-host').shadowRoot.querySelectorAll('.toast').forEach(n=>n.remove())" | Out-Null
 Save-Shot 'panel'
+Eval-Test ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'panel.js'),[Text.Encoding]::UTF8)) | ConvertTo-Json -Compress | Write-Host
+Eval-Test "document.querySelector('#izify-host').shadowRoot.querySelector('[data-t=dev]').hidden=true" | Out-Null
+Eval-Test "izify.open('fundo')" | Out-Null
+Save-Shot 'background' '.panel'
+Eval-Test "izify.open('estilo');document.querySelector('#izify-host').shadowRoot.querySelector('[data-marker=heart]').click()" | Out-Null
+Save-Shot 'markers' '.panel'
+Eval-Test "izify.close();window.__izifyUpdates.poll('available','2.10.1','installed')" | Out-Null
+Save-Shot 'update' '.update-notice'
+Eval-Test "document.querySelector('#izify-host').shadowRoot.querySelector('[data-t=dev]').hidden=false" | Out-Null
+$hit = Eval-Test "(()=>{const r=document.querySelector('#izify-host').shadowRoot.querySelector('#updateNow').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()"
+foreach ($type in 'mousePressed','mouseReleased') {
+    Invoke-IzifyCdp $endpoint 'Input.dispatchMouseEvent' @{type=$type;x=$hit.x;y=$hit.y;button='left';clickCount=1} -Connection $session | Out-Null
+}
+if ((Eval-Test "window.__izifyUpdates.poll('available','2.10.1','installed')") -ne 'apply:2.10.1') { throw 'Trusted update click did not queue the correct release.' }
+Eval-Test "window.__izifyUpdates.poll('installing','2.10.1','installed');window.__izifyUpdates.poll('current','','installed');izify.applyPreset('spotify')" | Out-Null
 Eval-Test "izify.open('estilo')" | Out-Null
 Save-Shot 'fonts'
 Eval-Test "izify.open('plugins')" | Out-Null
